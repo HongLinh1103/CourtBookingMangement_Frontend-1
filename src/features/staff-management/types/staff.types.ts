@@ -36,6 +36,8 @@ export interface StaffOwnedBranch {
   branchId: string;
   branchName: string;
   canCreateStaff: boolean;
+  canUpdateStaff: boolean;
+  canDeactivateStaff: boolean;
 }
 
 export interface StaffDetail {
@@ -76,3 +78,5 @@ export interface CreateStaffResponse {
   staffCode?: string | null;
   warningCode: string | null;
 }
+
+export type UpdateStaffRequest = Omit<CreateStaffRequest, 'email' | 'password'> & { activate?: boolean };

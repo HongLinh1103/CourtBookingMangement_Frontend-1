@@ -9,6 +9,7 @@ import {
   buildDailySeries, expenseCategories, formatDate, formatMoney, formatNumber, formatPercent, percent,
   statisticsApi, sum, summarizeFinance, type BusinessStatistics, type DateRange, type StatisticsBranch,
 } from '../business-statistics';
+import { formatSalesPaymentMethod, salesPaymentMethods } from '../sales-payment-methods';
 import { downloadStatistics } from '../business-statistics-export';
 import type { StatisticsTab } from '../pages/BusinessStatisticsPage';
 
@@ -19,9 +20,10 @@ const bookingStatuses: Record<string, string> = {
   COMPLETED: 'Hoàn thành', CANCELLED: 'Đã hủy', CONFIRMED: 'Đã xác nhận',
   CHECKED_IN: 'Đã nhận sân', PENDING: 'Đang chờ', HELD: 'Đang giữ chỗ',
   PENDING_PAYMENT: 'Chờ thanh toán', PAYMENT_PENDING: 'Chờ thanh toán',
+  PAID: 'Đã thanh toán', PARTIALLY_PAID: 'Đã thanh toán một phần',
 };
 const paymentMethods: Record<string, string> = {
-  CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', ONLINE: 'Trực tuyến', QR: 'Mã QR',
+  CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', ONLINE: 'Trực tuyến', QR: 'Mã QR', SEPAY: 'SePay',
 };
 
 const Bars = ({ rows }: { rows: Array<{ label: string; value: number | null; detail: string }> }) => (
@@ -37,7 +39,7 @@ const Bars = ({ rows }: { rows: Array<{ label: string; value: number | null; det
   </ul>
 );
 
-type Detail = { date: string; type: 'booking' } | { date: string; type: 'sales'; productId: string; name: string };
+type Detail = { date: string; type: 'booking' } | { date: string; type: 'sales'; productId: string; name: string; paymentMethodCode: string };
 
 const DetailDialog = ({ detail, branchId, onClose }: { detail: Detail; branchId?: string; onClose: () => void }) => {
   const [keyword, setKeyword] = useState('');
@@ -60,11 +62,13 @@ const DetailDialog = ({ detail, branchId, onClose }: { detail: Detail; branchId?
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[90vh] w-[96vw] max-w-6xl overflow-y-auto">
+      <DialogContent className={detail.type === 'booking'
+        ? 'max-h-[90vh] w-[96vw] max-w-[100rem] overflow-y-auto'
+        : 'max-h-[90vh] w-[96vw] max-w-6xl overflow-y-auto'}>
         <DialogHeader>
           <DialogTitle>{detail.type === 'booking' ? 'Chi tiết đặt sân' : 'Chi tiết bán hàng'}</DialogTitle>
           <DialogDescription>
-            {formatDate(detail.date)}{detail.type === 'sales' && (' · ' + detail.name + ' · Thành tiền theo đơn giá và số lượng.')}
+            {formatDate(detail.date)}{detail.type === 'sales' && (' · ' + detail.name + ' · ' + formatSalesPaymentMethod(detail.paymentMethodCode))}
           </DialogDescription>
         </DialogHeader>
         {detail.type === 'booking' && (
@@ -77,14 +81,15 @@ const DetailDialog = ({ detail, branchId, onClose }: { detail: Detail; branchId?
           Không tải được chi tiết. <Button variant="outline" onClick={() => void request.refetch()}>Thử lại</Button>
         </div>}
         {request.isSuccess && (detail.type === 'booking' ? (
-          <StatisticsTable columns={['Ngày', 'Mã đặt sân', 'Sân', 'Khách hàng', 'Khung giờ', 'Tổng tiền', 'Phương thức thanh toán', 'Trạng thái']}
+          <StatisticsTable columns={['Ngày đặt', 'Mã đặt sân', 'Sân', 'Ngày đánh', 'Khách hàng', 'Khung giờ', 'Tổng tiền', 'Doanh thu', 'Phương thức thanh toán', 'Trạng thái']}
             empty={search ? 'Không tìm thấy lượt đặt sân phù hợp.' : undefined}
-            rows={bookings.map((row) => ({ key: row.id, cells: [formatDate(row.date), row.bookingCode, row.court, row.customer || '—',
-              time(row.startTime) + ' – ' + time(row.endTime), money(row.amount),
+            rows={bookings.map((row) => ({ key: row.id, cells: [formatDate(row.bookedOn), row.bookingCode, row.court, formatDate(row.date), row.customer || '—',
+              <span className="inline-block min-w-28 whitespace-nowrap tabular-nums">{time(row.startTime)} – {time(row.endTime)}</span>,
+              money(row.amount), money(row.revenue),
               (paymentMethods[row.paymentMethod] ?? row.paymentMethod) || '—', bookingStatuses[row.status] ?? row.status] }))} />
         ) : (
           <StatisticsTable columns={['Ngày', 'Mã đơn hàng', 'Danh mục', 'Sản phẩm', 'Đơn vị', 'Số lượng', 'Đơn giá', 'Thành tiền']}
-            rows={(sale.data ?? []).map((row) => ({ key: row.id, cells: [formatDate(row.date), row.orderCode, row.category,
+            rows={(sale.data ?? []).filter((row) => row.paymentMethodCode === detail.paymentMethodCode).map((row) => ({ key: row.id, cells: [formatDate(row.date), row.orderCode, row.category,
               row.productName, row.unit, formatNumber(row.quantity), money(row.unitPrice), money(row.amount)] }))} />
         ))}
       </DialogContent>
@@ -101,26 +106,30 @@ const financeValues = (finance: ReturnType<typeof summarizeFinance>) => [
 const financeCells = (finance: ReturnType<typeof summarizeFinance>) =>
   financeValues(finance).map((value, index) => index === 7 ? formatPercent(value) : money(value));
 
-export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLabel, branchId, compareBranches }: {
+export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLabel, branchId, compareBranches, onExpenseSaved }: {
   data: BusinessStatistics; range: DateRange; tab: StatisticsTab; branches: StatisticsBranch[];
   scopeLabel: string; branchId?: string; compareBranches: boolean;
+  onExpenseSaved: (date: string) => void;
 }) => {
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [salesPayment, setSalesPayment] = useState('');
+  const [salesCategory, setSalesCategory] = useState('');
+  const [salesDateOrder, setSalesDateOrder] = useState('newest');
+  const [bookingDateOrder, setBookingDateOrder] = useState('newest');
   const daily = buildDailySeries(data, range);
+  const bookingRows = daily.filter((row) => row.bookingCount > 0);
+  if (bookingDateOrder === 'newest') bookingRows.reverse();
   const finance = summarizeFinance(data);
   const comparison = compareBranches ? branches.map((branch) => ({ branch, totals: summarizeFinance(data, branch.id) })) : [];
   const bookedHours = sum(data.bookingDays, (row) => row.bookedHours);
-  const usedHours = sum(data.bookingDays, (row) => row.usedHours);
   const bookingCount = sum(data.bookingDays, (row) => row.bookingCount);
-  const completed = sum(data.bookingDays, (row) => row.completedCount);
   const orderCount = sum(data.salesDays, (row) => row.orderCount);
-  const usage = percent(usedHours, sum(data.courts, (row) => row.availableHours));
   const financeNotes = <p className="mt-3 text-sm text-slate-600">
-    Giá vốn ước tính theo giá nhập gần nhất tại thời điểm bán. Lợi nhuận dùng chi phí vận hành đã ghi nhận trong kỳ.
-    Các chỉ số phụ thuộc vào giá vốn chỉ hiển thị khi có đủ dữ liệu.
+    Tổng chi phí lấy từ các khoản đã ghi nhận trong tab Chi phí. Lợi nhuận bằng tổng doanh thu trừ tổng chi phí.
   </p>;
   const branchNames = new Map(branches.map(({ id, name }) => [id, name]));
   const dailyProducts = new Map<string, BusinessStatistics['products'][number]>();
+  const dailyProductsByPayment = new Map<string, BusinessStatistics['products'][number]>();
   const products = new Map<string, { key: string; name: string; quantity: number; revenue: number }>();
   for (const row of data.products) {
     const key = row.date + ':' + row.productId;
@@ -129,15 +138,28 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
       dailyProduct.quantity += row.quantity;
       dailyProduct.revenue += row.revenue;
     } else dailyProducts.set(key, { ...row });
+    const paymentKey = JSON.stringify([row.date, row.productId, row.paymentMethodCode]);
+    const dailyPaymentProduct = dailyProductsByPayment.get(paymentKey);
+    if (dailyPaymentProduct) {
+      dailyPaymentProduct.quantity += row.quantity;
+      dailyPaymentProduct.revenue += row.revenue;
+    } else dailyProductsByPayment.set(paymentKey, { ...row });
+
     const product = products.get(row.productId);
     if (product) {
       product.quantity += row.quantity;
       product.revenue += row.revenue;
     } else products.set(row.productId, { key: row.productId, name: row.productName, quantity: row.quantity, revenue: row.revenue });
   }
+  const salesCategories = [...new Set(data.products.map((row) => row.category))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const salesRows = [...dailyProductsByPayment].filter(([, row]) =>
+    (!salesPayment || row.paymentMethodCode === salesPayment) && (!salesCategory || row.category === salesCategory))
+    .sort(([, a], [, b]) =>
+      (salesDateOrder === 'newest' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
+      || a.productName.localeCompare(b.productName, 'vi'));
   const totalProductQuantity = sum(data.products, (row) => row.quantity);
   const bestProducts = [...products.values()].sort((first, second) => second.quantity - first.quantity).slice(0, 5);
-  const bestCourts = data.courts.map((row) => ({ ...row, usage: percent(row.usedHours, row.availableHours) }))
+  const bestCourts = data.courts.map((row) => ({ ...row, usage: percent(row.bookedHours, row.availableHours) }))
     .filter((row) => row.usage !== null)
     .sort((first, second) => (second.usage ?? 0) - (first.usage ?? 0)).slice(0, 5);
 
@@ -146,7 +168,7 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
       [scopeLabel, range.from, range.to, ...financeValues(finance)]],
     'Doanh thu theo ngày': [['Ngày', 'Đặt sân', 'Bán hàng', 'Tổng doanh thu'],
       ...daily.map((row) => [row.date, row.bookingRevenue, row.salesRevenue, row.total])],
-    'Đặt sân theo ngày': [['Ngày', 'Số lượt đặt', 'Giờ đặt', 'Doanh thu'],
+    'Đặt sân theo ngày': [['Ngày sử dụng sân', 'Tổng lượt đặt', 'Tổng giờ đặt', 'Doanh thu'],
       ...daily.filter((row) => row.bookingCount > 0).map((row) => [row.date, row.bookingCount, row.bookedHours, row.bookingRevenue])],
     'Sản phẩm theo ngày': [['Ngày', 'Danh mục', 'Sản phẩm', 'Đơn vị', 'Số lượng', 'Doanh thu'],
       ...[...dailyProducts.values()].map((row) => [row.date, row.category, row.productName, row.unit, row.quantity, row.revenue])],
@@ -167,9 +189,9 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
       {tab === 'overview' && <>
         <StatisticsMetrics items={[
           ['Tổng doanh thu', money(finance.revenue)], ['Doanh thu đặt sân', money(finance.bookingRevenue)],
-          ['Doanh thu bán hàng', money(finance.salesRevenue)], ['Lợi nhuận', money(finance.profit)],
-          ['Lượt đặt sân hoàn thành', formatNumber(completed)], ['Số giờ sân đã sử dụng', hours(usedHours)],
-          ['Số đơn bán hàng', formatNumber(orderCount)], ['Tỷ lệ sử dụng sân', formatPercent(usage)],
+          ['Doanh thu bán hàng', money(finance.salesRevenue)], ['Tổng chi phí', money(finance.costs)],
+          ['Lợi nhuận', money(finance.profit)],
+          ['Số đơn bán hàng', formatNumber(orderCount)],
         ]} />
         <StatisticsPanel title="Doanh thu theo thời gian">
           <div className="h-64 min-w-0">
@@ -191,12 +213,10 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
               { label: 'Bán hàng', value: percent(finance.salesRevenue, finance.revenue), detail: money(finance.salesRevenue) },
             ]} />
           </StatisticsPanel>
-          <StatisticsPanel title="Tỷ lệ sử dụng sân">
-            <Bars rows={[{ label: 'Giờ sân đã sử dụng', value: usage, detail: formatPercent(usage) }]} />
-          </StatisticsPanel>
           <StatisticsPanel title="Sân có tỷ lệ sử dụng cao">
-            <StatisticsTable columns={['Sân', 'Chi nhánh', 'Giờ sử dụng', 'Tỷ lệ sử dụng']} rows={bestCourts.map((row, index) => ({
-              key: String(index), cells: [row.courtName, branchNames.get(row.branchId), hours(row.usedHours), formatPercent(row.usage)],
+            <StatisticsTable columns={['Sân', 'Tổng lượt đặt', 'Tổng giờ đặt', 'Giờ có thể hoạt động', 'Tỷ lệ sử dụng']} rows={bestCourts.map((row) => ({
+              key: row.courtId, cells: [row.courtName, formatNumber(row.bookingCount), hours(row.bookedHours),
+                hours(row.availableHours), formatPercent(row.usage)],
             }))} />
           </StatisticsPanel>
           <StatisticsPanel title="Sản phẩm bán chạy">
@@ -220,14 +240,21 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
 
       {tab === 'bookings' && <>
         <StatisticsMetrics items={[
-          ['Tổng số lượt đặt sân', formatNumber(bookingCount)], ['Lượt hoàn thành', formatNumber(completed)],
+          ['Tổng số lượt đặt sân', formatNumber(bookingCount)],
           ['Lượt đã hủy', formatNumber(sum(data.bookingDays, (row) => row.cancelledCount))],
           ['Số giờ đã đặt', hours(bookedHours)], ['Doanh thu đặt sân', money(finance.bookingRevenue)],
-          ['Tỷ lệ sử dụng sân', formatPercent(usage)],
         ]} />
         <StatisticsPanel title="Đặt sân theo ngày">
-          <StatisticsTable columns={['Ngày', 'Số lượt đặt sân', 'Số giờ đặt', 'Doanh thu', 'Thao tác']}
-            rows={daily.filter((row) => row.bookingCount > 0).map((row) => ({ key: row.date,
+          <label className="mb-4 grid max-w-xs gap-1 text-sm font-medium">
+            Sắp xếp theo ngày
+            <select className="rounded-lg border border-slate-300 px-3 py-2" value={bookingDateOrder}
+              onChange={(event) => setBookingDateOrder(event.target.value)}>
+              <option value="newest">Mới nhất trước</option>
+              <option value="oldest">Cũ nhất trước</option>
+            </select>
+          </label>
+          <StatisticsTable columns={['Ngày sử dụng sân', 'Tổng lượt đặt', 'Tổng giờ đặt', 'Doanh thu', 'Thao tác']}
+            rows={bookingRows.map((row) => ({ key: row.date,
               cells: [formatDate(row.date), formatNumber(row.bookingCount), hours(row.bookedHours), money(row.bookingRevenue),
                 <Button size="sm" variant="outline" aria-label={'Xem chi tiết đặt sân ngày ' + formatDate(row.date)}
                   onClick={() => setDetail({ type: 'booking', date: row.date })}>Xem chi tiết</Button>] }))} />
@@ -242,18 +269,43 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
         ]} />
         <StatisticsPanel title="Bán hàng theo ngày và sản phẩm">
           <p className="mb-3 text-sm text-slate-600">Doanh thu theo sản phẩm tính từ số lượng và đơn giá. KPI doanh thu lấy số tiền POS thực thu sau hoàn tiền.</p>
-          <StatisticsTable columns={['Ngày', 'Danh mục', 'Sản phẩm', 'Đơn vị', 'Số lượng bán', 'Doanh thu', 'Thao tác']}
-            rows={[...dailyProducts].map(([key, row]) => ({ key, cells: [formatDate(row.date), row.category, row.productName, row.unit,
-              formatNumber(row.quantity), money(row.revenue),
+          <div className="mb-4 grid gap-3 sm:grid-cols-3">
+            <label className="grid gap-1 text-sm font-medium">
+              Phương thức thanh toán
+              <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={salesPayment} onChange={(event) => setSalesPayment(event.target.value)}>
+                <option value="">Tất cả phương thức</option>
+                {Object.entries(salesPaymentMethods).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Danh mục
+              <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={salesCategory} onChange={(event) => setSalesCategory(event.target.value)}>
+                <option value="">Tất cả danh mục</option>
+                {salesCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Sắp xếp theo ngày
+              <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={salesDateOrder} onChange={(event) => setSalesDateOrder(event.target.value)}>
+                <option value="newest">Mới nhất trước</option>
+                <option value="oldest">Cũ nhất trước</option>
+              </select>
+            </label>
+          </div>
+          <StatisticsTable columns={['Ngày', 'Danh mục', 'Sản phẩm', 'Đơn vị', 'Phương thức thanh toán', 'Số lượng bán', 'Doanh thu', 'Thao tác']}
+            empty="Không có dữ liệu bán hàng phù hợp."
+            rows={salesRows.map(([key, row]) => ({ key, cells: [formatDate(row.date), row.category, row.productName, row.unit,
+              formatSalesPaymentMethod(row.paymentMethodCode), formatNumber(row.quantity), money(row.revenue),
               <Button size="sm" variant="outline" aria-label={'Xem chi tiết bán ' + row.productName + ' ngày ' + formatDate(row.date)}
-                onClick={() => setDetail({ type: 'sales', date: row.date, productId: row.productId, name: row.productName })}>Xem chi tiết</Button>] }))} />
+                onClick={() => setDetail({ type: 'sales', date: row.date, productId: row.productId, name: row.productName, paymentMethodCode: row.paymentMethodCode })}>Xem chi tiết</Button>] }))} />
         </StatisticsPanel>
       </>}
 
-      {tab === 'expenses' && <ExpensePanel expenses={data.expenses} branches={branches} branchId={branchId} range={range} />}
+      {tab === 'expenses' && <ExpensePanel expenses={data.expenses} branches={branches} range={range} onExpenseSaved={onExpenseSaved} />}
 
       {tab === 'revenue' && <>
-        <StatisticsMetrics items={financeColumns.map((label, index) => [label, financeCells(finance)[index]])} />
+        <StatisticsMetrics items={financeCells(finance).flatMap((value, index) =>
+          financeColumns[index] === 'Giá vốn' ? [] : [[financeColumns[index], value]])} />
         <StatisticsPanel title="Doanh thu theo ngày">
           <StatisticsTable columns={['Ngày', 'Doanh thu đặt sân', 'Doanh thu bán hàng', 'Tổng doanh thu']}
             rows={daily.map((row) => ({ key: row.date, cells: [formatDate(row.date), money(row.bookingRevenue), money(row.salesRevenue), money(row.total)] }))} />

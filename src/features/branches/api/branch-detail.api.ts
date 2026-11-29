@@ -28,8 +28,8 @@ export const getBranchDetail = async (branchId: string): Promise<BranchDetailDto
 export const updateBranch = async (
   branchId: string,
   payload: UpdateBranchRequest,
-): Promise<BranchDetailDto> => {
-  const response = await http.put<ApiResponseWrapper<BranchDetailDto>>(
+): Promise<{ id: string }> => {
+  const response = await http.put<ApiResponseWrapper<{ id: string }>>(
     `/branches/${branchId}`,
     payload,
   );

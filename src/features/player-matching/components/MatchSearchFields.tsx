@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search, Calendar, Clock3, MapPin, Award, Users } from 'lucide-react';
 import { useBranches } from '@/features/branches/api/branch.query';
+import { PLAYER_MATCH_GENDER_OPTIONS, PLAYER_MATCH_SKILL_LEVELS } from '../types/player-matching.types';
 import type {
   PlayerMatchSearchParams,
   PlayerMatchGenderPreference,
@@ -29,8 +30,6 @@ export const MatchSearchFields = ({ values, onChange }: MatchSearchFieldsProps) 
   const genderId = useId();
   const branchInputId = useId();
   const branchesQuery = useBranches({ pageNumber: 1, pageSize: 100, isActive: true });
-  const skillOptions = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'PROFESSIONAL'] as const;
-  const genderOptions = ['MALE', 'FEMALE', 'BOTH'] as const;
 
   return (
     <div className="space-y-4">
@@ -156,7 +155,7 @@ export const MatchSearchFields = ({ values, onChange }: MatchSearchFieldsProps) 
             className="border-line bg-surface text-content-primary focus:ring-brand-500 w-full rounded-xl border px-3 py-2 text-xs font-medium focus:ring-2 focus:outline-hidden"
           >
             <option value="">{t('playerMatch.filters.allSkillLevels')}</option>
-            {skillOptions.map((option) => (
+            {PLAYER_MATCH_SKILL_LEVELS.map((option) => (
               <option key={option} value={option}>
                 {t(`playerMatch.skill.${option.toLowerCase()}`)}
               </option>
@@ -184,7 +183,7 @@ export const MatchSearchFields = ({ values, onChange }: MatchSearchFieldsProps) 
             className="border-line bg-surface text-content-primary focus:ring-brand-500 w-full rounded-xl border px-3 py-2 text-xs font-medium focus:ring-2 focus:outline-hidden"
           >
             <option value="">{t('playerMatch.filters.allGenders')}</option>
-            {genderOptions.map((option) => (
+            {PLAYER_MATCH_GENDER_OPTIONS.map((option) => (
               <option key={option} value={option}>
                 {t(`playerMatch.gender.${option.toLowerCase()}`)}
               </option>

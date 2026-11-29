@@ -86,10 +86,10 @@ export const OwnerListPage = () => {
   const hasFilters = Boolean(searchInput.trim()) || status !== 'all' || Boolean(sortBy);
 
   useEffect(() => {
-    if (metadata && metadata.totalPages > 0 && pageNumber > metadata.totalPages) {
-      setPageNumber(metadata.totalPages);
+    if (metadata && !ownersQuery.isPlaceholderData && pageNumber > Math.max(1, metadata.totalPages)) {
+      setPageNumber(Math.max(1, metadata.totalPages));
     }
-  }, [metadata, pageNumber]);
+  }, [metadata, ownersQuery.isPlaceholderData, pageNumber]);
 
   const clearFilters = () => {
     setSearchInput('');
@@ -319,7 +319,10 @@ const OwnerTable = ({
                 {t('ownerManagement.fullName')}
               </th>
               <th scope="col" className={`${tableStyles.th} min-w-52`}>
-                {t('ownerManagement.contact')}
+                {t('ownerManagement.email')}
+              </th>
+              <th scope="col" className={`${tableStyles.th} whitespace-nowrap`}>
+                {t('ownerManagement.phone')}
               </th>
               <th scope="col" className={`${tableStyles.th} min-w-44`}>
                 {t('ownerManagement.businessName')}
@@ -345,8 +348,8 @@ const OwnerTable = ({
                 </td>
                 <td className={tableStyles.td}>
                   <p className="truncate text-slate-700">{owner.email || missing}</p>
-                  <p className="text-xs text-slate-500">{owner.phoneNumber || missing}</p>
                 </td>
+                <td className={`${tableStyles.td} whitespace-nowrap`}>{owner.phoneNumber || missing}</td>
                 <td className={`${tableStyles.td} max-w-56 truncate`} title={owner.businessName}>
                   {owner.businessName || missing}
                 </td>

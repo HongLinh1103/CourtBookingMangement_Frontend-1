@@ -1,5 +1,6 @@
 ﻿import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from '@/lib/toast';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,26 +13,35 @@ import {
 const fieldClass = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
 type ExpenseAction = { mode: 'create' } | { mode: 'view' | 'edit' | 'delete'; expense: BusinessExpense };
 
-export const ExpensePanel = ({ expenses, branches, branchId, range }: {
-  expenses: BusinessExpense[]; branches: StatisticsBranch[]; branchId?: string; range: DateRange;
+export const ExpensePanel = ({ expenses, branches, range, onExpenseSaved }: {
+  expenses: BusinessExpense[]; branches: StatisticsBranch[]; range: DateRange; onExpenseSaved: (date: string) => void;
 }) => {
   const [action, setAction] = useState<ExpenseAction | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const visibleExpenses = expenses.filter((expense) => !categoryFilter || expense.category === categoryFilter);
   const names = new Map(branches.map(({ id, name }) => [id, name]));
   const operating = sum(expenses, (expense) => expense.amount);
   const payroll = sum(expenses, (expense) => expense.category === 'payroll' ? expense.amount : 0);
   const utilities = sum(expenses, (expense) => ['electricity', 'water'].includes(expense.category) ? expense.amount : 0);
   return <>
     <StatisticsMetrics items={[
-      ['Tổng chi phí vận hành', formatMoney(operating)], ['Chi phí nhân sự', formatMoney(payroll)],
+      ['Tổng chi phí', formatMoney(operating)], ['Chi phí nhân sự', formatMoney(payroll)],
       ['Chi phí điện, nước', formatMoney(utilities)], ['Chi phí khác', formatMoney(operating - payroll - utilities)],
     ]} />
     <StatisticsPanel title="Chi phí vận hành" action={
       <Button onClick={() => setAction({ mode: 'create' })}><Plus className="size-4" aria-hidden /> Thêm chi phí</Button>
     }>
-      <StatisticsTable columns={['Ngày phát sinh', 'Loại chi phí', 'Nội dung', 'Số tiền', ...(!branchId ? ['Chi nhánh'] : []), 'Ghi chú', 'Thao tác']}
-        rows={expenses.map((expense) => ({ key: expense.id, cells: [
-          formatDate(expense.date), expenseCategories[expense.category], expense.title, formatMoney(expense.amount),
-          ...(!branchId ? [names.get(expense.branchId)] : []), expense.notes || '—',
+      <label className="mb-4 block max-w-xs text-sm font-medium">
+        Loại chi phí
+        <select className={fieldClass} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+          <option value="">Tất cả loại chi phí</option>
+          {Object.entries(expenseCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      <StatisticsTable showEmptyTable empty="Không có khoản chi phù hợp." columns={['Ngày phát sinh', 'Chi nhánh', 'Loại chi phí', 'Số tiền', 'Nội dung', 'Ghi chú', 'Thao tác']}
+        rows={visibleExpenses.map((expense) => ({ key: expense.id, cells: [
+          formatDate(expense.date), names.get(expense.branchId) ?? '—', expenseCategories[expense.category],
+          formatMoney(expense.amount), expense.title, expense.notes || '—',
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setAction({ mode: 'view', expense })}>Xem</Button>
             <Button variant="outline" size="sm" onClick={() => setAction({ mode: 'edit', expense })}>Sửa</Button>
@@ -39,12 +49,12 @@ export const ExpensePanel = ({ expenses, branches, branchId, range }: {
           </div>,
         ] }))} />
     </StatisticsPanel>
-    {action && <ExpenseDialog action={action} branches={branches} range={range} onClose={() => setAction(null)} />}
+    {action && <ExpenseDialog action={action} branches={branches} range={range} onExpenseSaved={onExpenseSaved} onClose={() => setAction(null)} />}
   </>;
 };
 
-const ExpenseDialog = ({ action, branches, range, onClose }: {
-  action: ExpenseAction; branches: StatisticsBranch[]; range: DateRange; onClose: () => void;
+const ExpenseDialog = ({ action, branches, range, onExpenseSaved, onClose }: {
+  action: ExpenseAction; branches: StatisticsBranch[]; range: DateRange; onExpenseSaved: (date: string) => void; onClose: () => void;
 }) => {
   const current = 'expense' in action ? action.expense : undefined;
   const initialBranch = branches[0];
@@ -60,8 +70,10 @@ const ExpenseDialog = ({ action, branches, range, onClose }: {
     mutationFn: () => action.mode === 'delete'
       ? statisticsApi.deleteExpense(action.expense.id)
       : statisticsApi.saveExpense(current?.id, { branchId, date, category, title: title.trim(), amount: Number(amount), notes: notes.trim() || null }),
-    onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: ['business-statistics', 'report'] });
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ['business-statistics', 'report'] });
+      toast.success(action.mode === 'delete' ? 'Đã xóa khoản chi.' : 'Đã lưu khoản chi.');
+      if (action.mode !== 'delete') onExpenseSaved(date);
       onClose();
     },
   });
@@ -114,7 +126,7 @@ const ExpenseDialog = ({ action, branches, range, onClose }: {
           <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onClose}>{readOnly ? 'Đóng' : 'Hủy'}</Button>
           {!readOnly && <Button type="submit" variant={action.mode === 'delete' ? 'danger' : 'primary'}
             disabled={mutation.isPending || (action.mode !== 'delete' && (!title.trim() || !branchId))}>
-            {action.mode === 'delete' ? 'Xóa chi phí' : 'Lưu chi phí'}
+            {mutation.isPending ? 'Đang xử lý…' : action.mode === 'delete' ? 'Xóa chi phí' : 'Lưu chi phí'}
           </Button>}
         </div>
       </form>

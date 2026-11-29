@@ -43,6 +43,7 @@ const BusinessStatisticsPage = () => {
     preset === 'custom' ? 'month' : preset, selectedDetails?.timeZone ?? localTimeZone,
   );
   const report = useQuery({
+    refetchOnMount: 'always',
     queryKey: ['business-statistics', 'report', selected, range.from, range.to],
     queryFn: () => statisticsApi.report(selected === allBranches ? undefined : selected, range),
     enabled: !!selected,
@@ -55,6 +56,15 @@ const BusinessStatisticsPage = () => {
     }
     setRangeError('');
     setPreset(value);
+  };
+
+  const showSavedExpense = (date: string) => {
+    if (date >= range.from && date <= range.to) return;
+    const expenseDay = { from: date, to: date };
+    setDraft(expenseDay);
+    setApplied(expenseDay);
+    setRangeError('');
+    setPreset('custom');
   };
 
   const applyRange = (event: FormEvent<HTMLFormElement>) => {
@@ -142,6 +152,7 @@ const BusinessStatisticsPage = () => {
           scopeLabel={selectedDetails?.name ?? 'Tất cả chi nhánh'}
           branchId={selectedDetails?.id}
           compareBranches={selected === allBranches}
+          onExpenseSaved={showSavedExpense}
         />
       )}
     </div>

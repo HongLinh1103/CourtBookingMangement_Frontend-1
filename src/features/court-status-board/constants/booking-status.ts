@@ -1,3 +1,4 @@
+import { CUSTOMER_COURT_STATUS } from '@/features/customer-court-status/types/customer-status';
 import { STATUS_COLORS } from './colors';
 
 export interface BookingStatusConfig {
@@ -90,18 +91,22 @@ export const COURT_BOOKING_STATUS_LEGEND: readonly BookingStatusConfig[] = [
     description: 'Sân trống / Chưa có lịch đặt',
   },
   {
-    id: 'recurring',
-    name: 'Lịch cố định',
+    id: 'selected',
+    name: 'Đang chọn',
     color: STATUS_COLORS.RECURRING_BOOKING,
-    textColor: '#ffffff',
-    description: 'Lịch đặt cố định hàng tuần / tháng',
+    textColor: '#0c2a46',
   },
   {
-    id: 'daily',
-    name: 'Lịch linh hoạt',
+    id: 'booked',
+    name: 'Đã đặt',
     color: STATUS_COLORS.DAILY_BOOKING,
-    textColor: '#ffffff',
-    description: 'Lịch đặt vãng lai theo ngày',
+    textColor: '#143d29',
+  },
+  {
+    id: 'held',
+    name: 'Đã được chọn',
+    color: CUSTOMER_COURT_STATUS.HELD.color,
+    textColor: CUSTOMER_COURT_STATUS.HELD.textColor,
   },
   {
     id: 'ticket_unpaid',

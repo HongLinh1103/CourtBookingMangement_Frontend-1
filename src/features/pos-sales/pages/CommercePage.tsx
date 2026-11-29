@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import {
@@ -20,7 +20,8 @@ import { PERMISSIONS as P } from '@/shared/constants/permissions';
 import { paths } from '@/app/router/paths';
 import { posSalesApi } from '../api';
 import { PosWorkspaceHeader, PosWorkspaceTabs } from '../components/PosWorkspaceShell';
-import type { BranchProduct, CheckoutRequest, CustomerLookup, SalesOrder } from '../types';
+import { formatSalesPaymentMethod, salesPaymentMethods } from '../sales-payment-methods';
+import type { BranchProduct, CheckoutRequest, CustomerLookup, PosTransferQr, SalesOrder } from '../types';
 type CommerceTab = 'pos' | 'orders';
 const tabs: Array<{ id: CommerceTab; label: string; icon: typeof ShoppingCart }> = [
   { id: 'pos', label: 'Bán hàng', icon: ShoppingCart },
@@ -68,6 +69,7 @@ const Field = ({
   type = 'text',
   placeholder,
   required = false,
+  disabled,
   min,
   step,
 }: {
@@ -77,6 +79,7 @@ const Field = ({
   type?: string;
   placeholder?: string;
   required?: boolean;
+  disabled?: boolean;
   min?: number;
   step?: number;
 }) => (
@@ -88,7 +91,7 @@ const Field = ({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
-      required={required}
+      required={required} disabled={disabled}
       min={min}
       step={step}
     />
@@ -126,7 +129,7 @@ const CommercePage = () => {
     <div className="pos-workspace min-w-0 space-y-3 py-3 sm:py-4">
       <PosWorkspaceHeader
         title="POS / Bán hàng"
-        description="Lập đơn, thu tiền mặt và theo dõi đơn bán hàng theo chi nhánh."
+        description="Lập đơn, thu tiền và theo dõi đơn bán hàng theo chi nhánh."
         icon={ShoppingCart}
         branchId={branchId}
         onBranchChange={handleBranchChange}
@@ -162,7 +165,7 @@ const CommercePage = () => {
         <>
           {activeTab === 'pos' && <PosPanel key={branchId} branchId={branchId} />}
           {activeTab === 'orders' && <OrdersPanel key={branchId} branchId={branchId}
-            canViewOrders={hasPermission(P.SALES_VIEW)} canCancel={hasPermission(P.SALES_CANCEL)} canViewReport={hasPermission(P.SALES_REPORT_VIEW)} />}
+            canViewOrders={hasPermission(P.SALES_VIEW)} canViewReport={hasPermission(P.SALES_REPORT_VIEW)} />}
         </>
       )}
     </div>
@@ -175,6 +178,17 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   const [categoryId, setCategoryId] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartProductSnapshots, setCartProductSnapshots] = useState<Record<string, BranchProduct>>({});
+  const transferStorageKey = `pos-transfer:${branchId}`;
+  const [savedTransfer, setSavedTransfer] = useState<PosTransferQr | null>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(transferStorageKey) ?? 'null') as PosTransferQr | null;
+    } catch {
+      return null;
+    }
+  });
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK_TRANSFER'>(savedTransfer ? 'BANK_TRANSFER' : 'CASH');
+  const [transferRequest, setTransferRequest] = useState<CheckoutRequest | null>(null);
+  const [transferRevision, setTransferRevision] = useState(0);
   const [cashInput, setCashInput] = useState('');
   const [completedChange, setCompletedChange] = useState<number | null>(null);
   const [customerSearch, setCustomerSearch] = useState('');
@@ -187,19 +201,6 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   const [completedOrderBranchId, setCompletedOrderBranchId] = useState<string | null>(null);
   const [invoicePreviewUrl, setInvoicePreviewUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    setCart({});
-    setCartProductSnapshots({});
-    setCustomerSearch('');
-    setDebouncedCustomerSearch('');
-    setSelectedCustomer(null);
-    setActiveCustomerIndex(-1);
-    setBookingId('');
-    setNotes('');
-    setCompletedOrder(null);
-    setCompletedOrderBranchId(null);
-    setInvoicePreviewUrl(null);
-  }, [branchId]);
   const productsQuery = useQuery({
     queryKey: queryKeys.products(branchId),
     queryFn: () => posSalesApi.getBranchProducts(branchId, true),
@@ -246,7 +247,7 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   });
   const customerOptions = customerQuery.data?.items ?? [];
   const estimatedTotal = cartProducts.reduce(
-    (sum, product) => sum + Math.round(product.sellingPrice * 100) * (cart[product.productId] ?? 0), 0,
+    (sum, product) => sum + Math.round(product.sellingPrice * (cart[product.productId] ?? 0) * 100), 0,
   ) / 100;
   const cashTendered = Number(cashInput);
   const hasEnoughCash = cashInput.trim() !== '' && Number.isFinite(cashTendered)
@@ -254,11 +255,48 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
     && /^\d+(\.\d{1,2})?$/.test(cashInput);
   const cartQuantity = cartProducts.reduce((sum, product) => sum + (cart[product.productId] ?? 0), 0);
 
-  const checkoutMutation = useMutation({
-    mutationFn: ({ orderBranchId, input }: { orderBranchId: string; input: CheckoutRequest }) =>
-      posSalesApi.checkout(orderBranchId, input),
-    onSuccess: (order, { orderBranchId, input }) => {
-      setCompletedChange(input.cashTendered == null ? null : input.cashTendered - order.totalAmount);
+  const hasInsufficientTrackedStock = cartProducts.some((product) => {
+    if (!product.trackInventory) return false;
+    return (cart[product.productId] ?? 0) > (stockByProduct.get(product.productId)?.availableQuantity ?? 0);
+  });
+  const hasUnavailableCartProduct = cartProducts.some(
+    (product) => !products.some((currentProduct) => currentProduct.productId === product.productId),
+  );
+  const orderItems = cartProducts.map((product) => ({
+    productId: product.productId,
+    quantity: cart[product.productId] ?? 0,
+  })).sort((a, b) => a.productId.localeCompare(b.productId));
+  const isCash = paymentMethod === 'CASH';
+  const canRequestQr = !isCash && hasPermission(P.SALES_CREATE) && orderItems.length > 0
+    && !hasInsufficientTrackedStock && !hasUnavailableCartProduct
+    && !productsQuery.isLoading && !inventoryQuery.isLoading;
+  const transferQuery = useQuery({
+    queryKey: ['pos-sales', 'transfer-qr', branchId, transferRevision],
+    queryFn: ({ signal }) => posSalesApi.getTransferQr(branchId, transferRequest!, signal),
+    enabled: !isCash && !!transferRequest,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+  const qrResult = !isCash && transferRequest ? transferQuery.data : null;
+  const transfer = qrResult ?? savedTransfer;
+  useEffect(() => {
+    if (!qrResult) return;
+    sessionStorage.setItem(transferStorageKey, JSON.stringify(qrResult));
+    setSavedTransfer(qrResult);
+  }, [qrResult, transferStorageKey]);
+  const transferStatus = useQuery({
+    queryKey: ['pos-sales', 'transfer-status', branchId, transfer?.paymentCode],
+    queryFn: ({ signal }) => posSalesApi.getTransferStatus(branchId, transfer!.paymentCode, signal),
+    enabled: !!transfer,
+    refetchInterval: (query) => !query.state.data || query.state.data.status === 'PENDING' ? 2000 : false,
+    refetchIntervalInBackground: true,
+  });
+  const paidTransfer = transferStatus.data?.order;
+  const transferInProgress = !!(transferRequest || savedTransfer);
+
+  const completeOrder = useCallback((order: SalesOrder, orderBranchId: string, cash?: number) => {
+      setCompletedChange(cash == null ? null : cash - order.totalAmount);
       if (orderBranchId === branchId) {
         setCart({});
         setCartProductSnapshots({});
@@ -267,6 +305,10 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
         setBookingId('');
         setNotes('');
         setCashInput('');
+        setPaymentMethod('CASH');
+        setTransferRequest(null);
+        setSavedTransfer(null);
+        sessionStorage.removeItem(transferStorageKey);
       }
       setCompletedOrder(order);
       setCompletedOrderBranchId(orderBranchId);
@@ -281,7 +323,17 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
       void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'orders', orderBranchId] });
       void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'report', orderBranchId] });
       void queryClient.invalidateQueries({ queryKey: ['business-statistics', 'report'] });
-    },
+      void queryClient.invalidateQueries({ queryKey: ['business-statistics', 'sales-details'] });
+  }, [branchId, transferStorageKey]);
+
+  useEffect(() => {
+    if (transfer && paidTransfer) completeOrder(paidTransfer, branchId);
+  }, [branchId, completeOrder, paidTransfer, transfer]);
+
+  const checkoutMutation = useMutation({
+    mutationFn: ({ orderBranchId, input }: { orderBranchId: string; input: CheckoutRequest }) =>
+      posSalesApi.checkout(orderBranchId, input),
+    onSuccess: (order, { orderBranchId, input }) => completeOrder(order, orderBranchId, input.cashTendered),
     onError: (error, { orderBranchId }) => {
       const code =
         error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
@@ -323,34 +375,28 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   };
 
   const checkout = () => {
-    if (cartProducts.length === 0 || !hasEnoughCash || checkoutMutation.isPending) return;
+    if (cartProducts.length === 0 || checkoutMutation.isPending || transferInProgress ||
+        (isCash ? !hasEnoughCash : !canRequestQr)) return;
     const booking = bookingId.trim();
     if (booking && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(booking)) {
       toast.error('Mã Booking không hợp lệ', 'Nhập UUID của booking thuộc chi nhánh này.');
       return;
     }
-    checkoutMutation.mutate({
-      orderBranchId: branchId,
-      input: {
-        customerId: selectedCustomer?.id,
-        bookingId: booking || undefined,
-        paymentMethodCode: 'CASH',
-        cashTendered,
-        notes: notes.trim() || undefined,
-        items: cartProducts.map((product) => ({
-          productId: product.productId,
-          quantity: cart[product.productId] ?? 0,
-        })),
-      },
-    });
+    const input: CheckoutRequest = {
+      customerId: selectedCustomer?.id,
+      bookingId: booking || undefined,
+      paymentMethodCode: paymentMethod,
+      cashTendered: isCash ? cashTendered : undefined,
+      notes: notes.trim() || undefined,
+      items: orderItems,
+    };
+    if (isCash) {
+      checkoutMutation.mutate({ orderBranchId: branchId, input });
+    } else {
+      setTransferRevision((revision) => revision + 1);
+      setTransferRequest(input);
+    }
   };
-  const hasInsufficientTrackedStock = cartProducts.some((product) => {
-    if (!product.trackInventory) return false;
-    return (cart[product.productId] ?? 0) > (stockByProduct.get(product.productId)?.availableQuantity ?? 0);
-  });
-  const hasUnavailableCartProduct = cartProducts.some(
-    (product) => !products.some((currentProduct) => currentProduct.productId === product.productId),
-  );
   const selectCustomer = (customer: CustomerLookup) => {
     setSelectedCustomer(customer);
     setCustomerSearch(customer.fullName);
@@ -464,7 +510,7 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
                   <button
                     key={product.productId}
                     type="button"
-                    disabled={unavailable || checkoutMutation.isPending}
+                    disabled={unavailable || checkoutMutation.isPending || transferInProgress}
                     onClick={() => setQuantity(product, (cart[product.productId] ?? 0) + 1)}
                     className="rounded-lg border border-slate-200 p-3 text-left text-sm transition hover:border-emerald-500 hover:bg-emerald-50/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -518,11 +564,11 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
                       <span className="text-slate-500">{amount(product.sellingPrice)}</span>
                       <div className="flex items-center gap-1.5">
                         <button type="button" className="grid size-8 place-items-center rounded border"
-                          disabled={checkoutMutation.isPending} onClick={() => setQuantity(product, quantity - 1)}
+                          disabled={checkoutMutation.isPending || transferInProgress} onClick={() => setQuantity(product, quantity - 1)}
                           aria-label={`Giảm số lượng ${product.name}`}>−</button>
                         <span className="min-w-5 text-center tabular-nums">{quantity}</span>
                         <button type="button" className="grid size-8 place-items-center rounded border"
-                          disabled={checkoutMutation.isPending || (product.trackInventory &&
+                          disabled={checkoutMutation.isPending || transferInProgress || (product.trackInventory &&
                             quantity >= (stockByProduct.get(product.productId)?.availableQuantity ?? 0))}
                           onClick={() => setQuantity(product, quantity + 1)}
                           aria-label={`Tăng số lượng ${product.name}`}>+</button>
@@ -540,14 +586,73 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
             </div>
           </dl>
           <div className="space-y-2 border-t border-line pt-3">
-            <p className="text-sm text-slate-700"><strong>Phương thức Thanh toán:</strong> Tiền mặt</p>
-            <Field label="Tiền khách đưa" type="number" min={0} step={0.01} value={cashInput} onChange={setCashInput} />
-            <div className="flex justify-between gap-2 text-sm font-semibold tabular-nums">
-              <span>Tiền thừa</span>
-              <output>{cartProducts.length > 0 && hasEnoughCash ? amount(cashTendered - estimatedTotal) : '—'}</output>
-            </div>
-            {cartProducts.length > 0 && cashInput !== '' && !hasEnoughCash && (
-              <p role="status" className="text-xs text-red-700">Nhập số tiền hợp lệ và đủ để thanh toán.</p>
+            <label className="grid gap-1 text-sm font-semibold text-slate-700">
+              Phương thức thanh toán
+              <select
+                className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal"
+                value={paymentMethod}
+                disabled={checkoutMutation.isPending || transferInProgress}
+                onChange={(event) => {
+                  setPaymentMethod(event.target.value === 'BANK_TRANSFER' ? 'BANK_TRANSFER' : 'CASH');
+                  setTransferRequest(null);
+                  setTransferRevision((revision) => revision + 1);
+                }}
+              >
+                <option value="CASH">Tiền mặt</option>
+                <option value="BANK_TRANSFER">Chuyển khoản</option>
+              </select>
+            </label>
+            {isCash ? (
+              <div className="grid gap-2">
+                <label className="grid gap-1 text-sm font-medium">
+                  Tiền phải thu
+                  <output className="rounded-lg border border-line bg-slate-50 px-3 py-2 font-semibold tabular-nums">
+                    {amount(estimatedTotal)}
+                  </output>
+                </label>
+                <Field label="Tiền khách đưa" type="number" min={0} step={0.01} value={cashInput} onChange={setCashInput} />
+                <label className="grid gap-1 text-sm font-medium">
+                  Tiền thối khách
+                  <output className="rounded-lg border border-line bg-emerald-50 px-3 py-2 font-semibold tabular-nums text-emerald-800">
+                    {cartProducts.length > 0 && hasEnoughCash ? amount(cashTendered - estimatedTotal) : '—'}
+                  </output>
+                </label>
+                {cartProducts.length > 0 && cashInput !== '' && !hasEnoughCash && (
+                  <p role="status" className="text-xs text-red-700">Nhập số tiền hợp lệ và đủ để thanh toán.</p>
+                )}
+              </div>
+            ) : transferInProgress && (
+              <div className="grid gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm">
+                {transferQuery.isFetching && !transfer && <p role="status">Đang tạo mã QR…</p>}
+                {transferQuery.isError && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p role="alert" className="text-red-700">Không thể tạo mã QR. Kiểm tra số tiền hoặc cấu hình SePay.</p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void transferQuery.refetch()}>Thử lại</Button>
+                  </div>
+                )}
+                {transfer && (
+                  <>
+                    <img src={transfer.qrUrl} alt="Mã QR chuyển khoản SePay" className="mx-auto size-48 rounded-lg border border-line bg-white" />
+                    <dl className="grid grid-cols-2 gap-2 break-words">
+                      <div><dt>Ngân hàng</dt><dd className="font-semibold">{transfer.bankCode}</dd></div>
+                      <div><dt>Số tài khoản</dt><dd className="font-semibold">{transfer.bankAccountNumber}</dd></div>
+                      <div className="col-span-2"><dt>Chủ tài khoản</dt><dd className="font-semibold">{transfer.accountHolderName}</dd></div>
+                      <div><dt>Số tiền chuyển khoản</dt><dd className="font-semibold">{amount(transfer.amount)}</dd></div>
+                      <div><dt>Nội dung chuyển khoản</dt><dd className="font-mono font-semibold">{transfer.paymentCode}</dd></div>
+                    </dl>
+                    {transferStatus.data?.status === 'REVIEW' ? (
+                      <p role="alert" className="rounded-lg bg-amber-100 p-2 text-amber-950">
+                        Đã nhận giao dịch chuyển khoản. Đơn hàng cần được đối soát trước khi hoàn tất.
+                      </p>
+                    ) : (
+                      <p role="status" className="border-t border-emerald-200 pt-3 font-medium">
+                        {transferStatus.isError ? 'Tạm thời chưa kiểm tra được. Hệ thống sẽ thử lại.'
+                          : 'Đang chờ SePay xác nhận chuyển khoản…'}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             )}
           </div>
           {(hasInsufficientTrackedStock || hasUnavailableCartProduct) && (
@@ -560,20 +665,26 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
           {hasPermission(P.SALES_CREATE) && (
             <div className="grid grid-cols-2 gap-2">
               <Button type="button" variant="outline" size="sm"
-                disabled={cartProducts.length === 0 || checkoutMutation.isPending}
+                disabled={(!transferInProgress && cartProducts.length === 0) || checkoutMutation.isPending}
                 onClick={() => {
-                  if (!window.confirm('Hủy đơn hiện tại?')) return;
+                  if (!window.confirm(transfer
+                    ? 'Đóng đơn đang chờ? Nếu khách chuyển khoản theo QR này, hệ thống vẫn xử lý giao dịch.'
+                    : 'Hủy đơn hiện tại?')) return;
                   setCart({});
                   setCartProductSnapshots({});
                   clearCustomer();
                   setBookingId('');
                   setNotes('');
                   setCashInput('');
-                }}>Hủy đơn</Button>
+                  setPaymentMethod('CASH');
+                  setTransferRequest(null);
+                  setSavedTransfer(null);
+                  sessionStorage.removeItem(transferStorageKey);
+                }}>{transfer ? 'Đóng đơn đang chờ' : 'Hủy đơn'}</Button>
               <Button type="button" size="sm" onClick={checkout} loading={checkoutMutation.isPending}
-                disabled={cartProducts.length === 0 || !hasEnoughCash || checkoutMutation.isPending ||
+                disabled={cartProducts.length === 0 || checkoutMutation.isPending || transferInProgress || (isCash ? !hasEnoughCash : !canRequestQr) ||
                   hasInsufficientTrackedStock || hasUnavailableCartProduct || productsQuery.isLoading || inventoryQuery.isLoading}>
-                <Check aria-hidden className="size-4" /> Thanh toán
+                <Check aria-hidden className="size-4" /> {isCash ? 'Thanh toán' : 'Tạo mã QR'}
               </Button>
             </div>
           )}
@@ -623,13 +734,13 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
                   }}
                   placeholder="Tìm theo tên hoặc số điện thoại"
                   autoComplete="off"
-                  disabled={checkoutMutation.isPending}
+                  disabled={checkoutMutation.isPending || transferInProgress}
                 />
               </label>
               {selectedCustomer && (
                 <div className="mt-1 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
                   <span>Đã chọn: {selectedCustomer.fullName} · {selectedCustomer.phoneNumber}</span>
-                  <button type="button" className="font-bold underline" onClick={clearCustomer} disabled={checkoutMutation.isPending}>Bỏ chọn</button>
+                  <button type="button" className="font-bold underline" onClick={clearCustomer} disabled={checkoutMutation.isPending || transferInProgress}>Bỏ chọn</button>
                 </div>
               )}
               {!selectedCustomer &&
@@ -665,11 +776,11 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
                 placeholder="UUID booking cùng chi nhánh"
                 pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
                 title="Nhập mã UUID của booking thuộc chi nhánh này."
-                disabled={checkoutMutation.isPending}
+                disabled={checkoutMutation.isPending || transferInProgress}
               />
 
             </label>
-            <Field label="Ghi chú" value={notes} onChange={setNotes} />
+            <Field label="Ghi chú" value={notes} onChange={setNotes} disabled={transferInProgress} />
               <p className="text-xs text-slate-500 sm:col-span-2">
                 Máy chủ xác nhận booking thuộc chi nhánh và khách hàng đã chọn.
               </p>
@@ -716,48 +827,29 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
 const OrdersPanel = ({
   branchId,
   canViewOrders,
-  canCancel,
   canViewReport,
 }: {
   branchId: string;
   canViewOrders: boolean;
-  canCancel: boolean;
   canViewReport: boolean;
 }) => {
   const { hasPermission } = useAuthorization();
   const today = new Date().toISOString().slice(0, 10);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
+  const [paymentMethodCode, setPaymentMethodCode] = useState('');
   const ordersQuery = useQuery({
-    queryKey: queryKeys.orders(branchId),
-    queryFn: () => posSalesApi.getOrders(branchId),
+    refetchOnMount: 'always',
+    queryKey: [...queryKeys.orders(branchId), paymentMethodCode],
+    queryFn: () => posSalesApi.getOrders(branchId, paymentMethodCode || undefined),
     enabled: canViewOrders,
   });
   const reportQuery = useQuery({
+    refetchOnMount: 'always',
     queryKey: queryKeys.report(branchId, from, to),
     queryFn: () => posSalesApi.getReport(branchId, from, to),
     enabled: canViewReport,
   });
-  const [reason, setReason] = useState('');
-  const cancelMutation = useMutation({
-    mutationFn: (orderId: string) =>
-      posSalesApi.cancelOrder(branchId, orderId, reason.trim() || 'Hủy theo yêu cầu tại quầy'),
-    onSuccess: () => {
-      setReason('');
-      toast.success('Đã hủy đơn và ghi nhận hoàn tiền.');
-      void queryClient.invalidateQueries({ queryKey: queryKeys.orders(branchId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.report(branchId, from, to) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.inventory(branchId) });
-      void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'orders', branchId] });
-      void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'order', branchId] });
-      void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'report', branchId] });
-      void queryClient.invalidateQueries({ queryKey: ['business-statistics', 'report'] });
-      void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'inventory', branchId] });
-      void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'movements', branchId] });
-    },
-    onError: notifyError,
-  });
-
   const openInvoice = async (invoiceId: string, download: boolean) => {
     const popup = download ? null : window.open('about:blank', '_blank');
     if (popup) popup.opener = null;
@@ -857,17 +949,20 @@ const OrdersPanel = ({
             <h2 className="flex items-center gap-2 text-lg font-extrabold">
               <ClipboardList className="size-5 text-emerald-700" /> Đơn hàng gần đây
             </h2>
-            {canCancel && <label className="w-full sm:w-80">
-              <span className={labelClass}>Lý do hủy đơn (nếu cần)</span>
-              <input className={inputClass} value={reason} onChange={(event) => setReason(event.target.value)} />
-            </label>}
+            <label className="w-full sm:w-80">
+              <span className={labelClass}>Phương thức thanh toán</span>
+              <select className={inputClass} value={paymentMethodCode} onChange={(event) => setPaymentMethodCode(event.target.value)}>
+                <option value="">Tất cả phương thức</option>
+                {Object.entries(salesPaymentMethods).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            </label>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b text-xs uppercase text-slate-500">
                 <tr>
                   <th className="py-3">Mã đơn</th><th>Thời gian</th><th>Khách hàng</th>
-                  <th>Trạng thái</th><th className="text-right">Tổng tiền</th><th className="text-right">Thao tác</th>
+                  <th>Trạng thái</th><th>Phương thức thanh toán</th><th className="text-right">Tổng tiền</th><th className="text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -877,6 +972,7 @@ const OrdersPanel = ({
                     <td>{new Date(order.createdAt).toLocaleString('vi-VN')}</td>
                     <td>{order.customerName || 'Khách lẻ'}</td>
                     <td>{order.status}</td>
+                    <td>{formatSalesPaymentMethod(order.paymentMethodCode)}</td>
                     <td className="text-right font-semibold">{amount(order.totalAmount)}</td>
                     <td>
                       <div className="flex justify-end gap-2">
@@ -900,20 +996,6 @@ const OrdersPanel = ({
                             </Button>}
                           </>
                         )}
-                        {canCancel && order.status === 'COMPLETED' && (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => {
-                              if (window.confirm(`Xác nhận hủy đơn ${order.orderCode} và hoàn tiền toàn bộ?`)) {
-                                cancelMutation.mutate(order.id);
-                              }
-                            }}
-                            loading={cancelMutation.isPending}
-                          >
-                            Hủy đơn
-                          </Button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -922,7 +1004,7 @@ const OrdersPanel = ({
             </table>
             {ordersQuery.isLoading && <EmptyPanel>Đang tải đơn hàng...</EmptyPanel>}
             {!ordersQuery.isLoading && ordersQuery.data?.items.length === 0 && (
-              <EmptyPanel>Chưa có đơn hàng.</EmptyPanel>
+              <EmptyPanel>{paymentMethodCode ? 'Không có đơn hàng theo phương thức đã chọn.' : 'Chưa có đơn hàng.'}</EmptyPanel>
             )}
           </div>
         </CardBody>

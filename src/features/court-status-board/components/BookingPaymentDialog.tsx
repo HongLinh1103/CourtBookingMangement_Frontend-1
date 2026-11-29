@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { request } from '@/lib/axios';
+import { BOOKING_QUERY_KEYS } from '@/features/bookings/api/booking.query';
 import { useTranslation } from 'react-i18next';
 import {
   Dialog,
@@ -12,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import type { BookingDetailDto } from '@/features/bookings/types/booking.types';
 import { formatCurrency } from '@/features/bookings/utils/booking.mapper';
 import {
-  CreditCard,
   Banknote,
   CheckCircle2,
   Receipt,
@@ -20,9 +22,7 @@ import {
   Phone,
   Copy,
   Check,
-  QrCode,
   MapPin,
-  Sparkles,
 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 
@@ -46,16 +46,36 @@ export const BookingPaymentDialog: React.FC<BookingPaymentDialogProps> = ({
   const remainingAmount =
     booking.remainingAmount ?? Math.max(0, totalAmount - paidAmount);
 
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'TRANSFER'>('CASH');
-  const [amount, setAmount] = useState<number>(remainingAmount);
+  const [cashTendered, setCashTendered] = useState('');
   const [note, setNote] = useState<string>('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  // Quick preset shortcuts
-  const handlePresetAmount = (preset: number) => {
-    setAmount(Math.max(0, preset));
-  };
+  const queryClient = useQueryClient();
+  const counterPath = `/bookings/${booking.bookingId}/counter-payment`;
+  const collect = useMutation({
+    mutationFn: () => request<boolean>({
+      url: counterPath,
+      method: 'POST',
+      data: {
+        method: 'CASH',
+        amountDue: remainingAmount,
+        cashTendered: Number(cashTendered),
+        note: note.trim() || null,
+      },
+    }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_KEYS.courtStatus });
+      toast.success(t('courtStatus.payment.successTitle', 'Thu tiền thành công!'));
+      onPaymentSuccess?.();
+      onClose();
+    },
+    retry: false,
+  });
+  const isSubmitting = collect.isPending;
+  const change = Math.max(0, Number(cashTendered) - remainingAmount);
+  const canCollect = remainingAmount > 0
+    && Number.isSafeInteger(Number(cashTendered)) && Number(cashTendered) >= remainingAmount;
 
   const handleCopyCode = async () => {
     const code = booking.bookingCode || booking.bookingId;
@@ -70,28 +90,6 @@ export const BookingPaymentDialog: React.FC<BookingPaymentDialogProps> = ({
     }
   };
 
-  const handleConfirmPayment = () => {
-    if (amount <= 0) {
-      toast.error('Số tiền thanh toán phải lớn hơn 0 ₫');
-      return;
-    }
-
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      toast.success(
-        t('courtStatus.payment.successTitle', 'Thu tiền thành công!'),
-        t(
-          'courtStatus.payment.successDesc',
-          `Đã ghi nhận thanh toán ${formatCurrency(amount)} (${
-            paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'
-          }) cho lịch đặt ${booking.bookingCode || ''}.`,
-        ),
-      );
-      onPaymentSuccess?.();
-      onClose();
-    }, 450);
-  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
@@ -109,10 +107,7 @@ export const BookingPaymentDialog: React.FC<BookingPaymentDialogProps> = ({
                     {t('courtStatus.payment.title', 'Thu tiền đặt sân')}
                   </DialogTitle>
                   <DialogDescription className="text-xs text-blue-100">
-                    {t(
-                      'courtStatus.payment.subtitle',
-                      'Ghi nhận thanh toán tại quầy hoặc chuyển khoản cho khách hàng',
-                    )}
+                    Ghi nhận thu tiền mặt tại quầy
                   </DialogDescription>
                 </div>
               </div>
@@ -208,152 +203,46 @@ export const BookingPaymentDialog: React.FC<BookingPaymentDialogProps> = ({
             </div>
           </div>
 
-          {/* Payment Method Selector (48px min-touch target) */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-              <span>Phương thức thanh toán</span>
-              <span className="text-rose-500">*</span>
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('CASH')}
-                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                  paymentMethod === 'CASH'
-                    ? 'border-emerald-600 bg-emerald-50/70 text-emerald-900 shadow-xs ring-1 ring-emerald-600/30'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <div
-                  className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-                    paymentMethod === 'CASH'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  <Banknote className="size-4.5" />
-                </div>
-                <div>
-                  <div className="font-bold text-xs">Tiền mặt</div>
-                  <div className="text-[10px] text-slate-500">Thu tại quầy</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('TRANSFER')}
-                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                  paymentMethod === 'TRANSFER'
-                    ? 'border-blue-600 bg-blue-50/70 text-blue-900 shadow-xs ring-1 ring-blue-600/30'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <div
-                  className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-                    paymentMethod === 'TRANSFER'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  <CreditCard className="size-4.5" />
-                </div>
-                <div>
-                  <div className="font-bold text-xs">Chuyển khoản</div>
-                  <div className="text-[10px] text-slate-500">QR / Ngân hàng</div>
-                </div>
-              </button>
+            <p className="text-xs font-bold text-slate-800">Phương thức thanh toán</p>
+            <div className="flex items-center gap-3 rounded-xl border border-emerald-600 bg-emerald-50/70 p-3 text-emerald-900">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                <Banknote className="size-4.5" aria-hidden="true" />
+              </span>
+              <div>
+                <div className="text-xs font-bold">Tiền mặt</div>
+                <div className="text-[10px] text-slate-500">Thu tại quầy</div>
+              </div>
             </div>
+          </div>
 
-            {/* Bank Transfer Helper Hint */}
-            {paymentMethod === 'TRANSFER' && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/60 p-3 text-xs text-blue-900 animate-in fade-in-50">
-                <QrCode className="size-5 shrink-0 text-blue-600 mt-0.5" />
-                <div className="space-y-0.5 text-[11px]">
-                  <div className="font-bold text-blue-800">Thông tin chuyển khoản:</div>
-                  <div className="text-slate-600">
-                    Cú pháp chuyển khoản: <strong className="font-mono text-blue-700 select-all">{booking.bookingCode || booking.bookingId}</strong>
-                  </div>
-                  <div className="text-[10px] text-slate-500">
-                    Vui lòng kiểm tra ứng dụng ngân hàng hoặc thông báo SMS để xác nhận đã nhận tiền.
-                  </div>
-                </div>
+          <div className="space-y-3">
+            <label className="block font-semibold text-slate-800">
+              Tiền phải thu
+              <input readOnly value={formatCurrency(remainingAmount)} className="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-semibold" />
+            </label>
+            <label className="block font-semibold text-slate-800">
+              Tiền khách đưa
+              <input type="number" min="0" step="1" inputMode="numeric" value={cashTendered}
+                disabled={isSubmitting} onChange={(event) => setCashTendered(event.target.value)}
+                className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[...new Set([remainingAmount, 100000, 200000, 500000])].filter((value) => value >= remainingAmount).map((value) => (
+                <Button key={value} type="button" variant="outline" size="sm" disabled={isSubmitting}
+                  onClick={() => setCashTendered(String(value))}>{formatCurrency(value)}</Button>
+              ))}
+            </div>
+            {cashTendered && Number(cashTendered) < remainingAmount && (
+              <p className="text-red-700">Tiền khách đưa chưa đủ.</p>
+            )}
+            {change > 0 && (
+              <div role="status" className="flex justify-between rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-900">
+                <span>Tiền thối khách</span><span>{formatCurrency(change)}</span>
               </div>
             )}
           </div>
-
-          {/* Amount to Collect Input & Presets */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label htmlFor="pay-amount-input" className="text-xs font-bold text-slate-800">
-                Số tiền thu thực tế
-              </label>
-              {remainingAmount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handlePresetAmount(remainingAmount)}
-                  className="flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
-                >
-                  <Sparkles className="size-3" />
-                  <span>Thu đủ ({formatCurrency(remainingAmount)})</span>
-                </button>
-              )}
-            </div>
-
-            <div className="relative">
-              <input
-                id="pay-amount-input"
-                type="number"
-                min={1000}
-                step={10000}
-                value={amount}
-                onChange={(e) => setAmount(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-14 text-sm font-bold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-              />
-              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">
-                VND
-              </span>
-            </div>
-
-            {/* Quick Amount Suggestion Chips */}
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {remainingAmount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handlePresetAmount(remainingAmount)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-                    amount === remainingAmount
-                      ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-2xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  100% ({formatCurrency(remainingAmount)})
-                </button>
-              )}
-              {remainingAmount >= 200000 && (
-                <button
-                  type="button"
-                  onClick={() => handlePresetAmount(Math.round(remainingAmount / 2))}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
-                >
-                  50% ({formatCurrency(Math.round(remainingAmount / 2))})
-                </button>
-              )}
-              {[100000, 200000, 500000].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => handlePresetAmount(val)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-                    amount === val
-                      ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-2xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {formatCurrency(val)}
-                </button>
-              ))}
-            </div>
-          </div>
+          {collect.isError && <p role="alert" className="text-red-700">{collect.error.message || 'Không thể ghi nhận thanh toán.'}</p>}
 
           {/* Note Input */}
           <div className="space-y-1.5">
@@ -364,6 +253,8 @@ export const BookingPaymentDialog: React.FC<BookingPaymentDialogProps> = ({
               id="pay-note-input"
               type="text"
               placeholder="VD: Thu tiền mặt tại ca trực sáng..."
+              maxLength={500}
+              disabled={isSubmitting}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
@@ -388,12 +279,12 @@ export const BookingPaymentDialog: React.FC<BookingPaymentDialogProps> = ({
             type="button"
             variant="primary"
             size="sm"
-            onClick={handleConfirmPayment}
-            disabled={isSubmitting || amount <= 0}
+            onClick={() => { if (canCollect && !isSubmitting) collect.mutate(); }}
+            disabled={isSubmitting || !canCollect}
             className="cursor-pointer gap-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] px-5 shadow-xs transition-all"
           >
             <CheckCircle2 className="size-4" />
-            <span>Xác nhận thu {formatCurrency(amount)}</span>
+            <span>Xác nhận thu {formatCurrency(remainingAmount)}</span>
           </Button>
         </DialogFooter>
       </DialogContent>

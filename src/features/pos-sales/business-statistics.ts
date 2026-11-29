@@ -25,11 +25,14 @@ export interface BusinessStatistics {
     revenue: number;
   }>;
   salesDays: Array<{ branchId: string; date: string; orderCount: number; revenue: number }>;
-  courts: Array<{ branchId: string; courtName: string; usedHours: number; availableHours: number }>;
+  courts: Array<{
+    courtId: string; branchId: string; courtName: string; usedHours: number;
+    bookingCount: number; bookedHours: number; availableHours: number;
+  }>;
   peakSlots: Array<{ slot: string; bookingCount: number; revenue: number }>;
   products: Array<{
     branchId: string; date: string; productId: string; productName: string; category: string;
-    unit: string; quantity: number; revenue: number; cost: number | null;
+    unit: string; quantity: number; revenue: number; cost: number | null; paymentMethodCode: string;
   }>;
   expenses: BusinessExpense[];
 }
@@ -54,11 +57,12 @@ export interface BusinessExpense {
 export interface BookingDayDetail {
   id: string; date: string; bookingCode: string; court: string; customer: string;
   startTime: string; endTime: string; amount: number; paymentMethod: string; status: string;
+  bookedOn: string; revenue: number;
 }
 
 export interface ProductDayDetail {
   id: string; date: string; orderCode: string; category: string; productName: string;
-  unit: string; quantity: number; unitPrice: number; amount: number;
+  unit: string; quantity: number; unitPrice: number; amount: number; paymentMethodCode: string;
 }
 
 export const statisticsApi = {
@@ -166,8 +170,8 @@ export const summarizeFinance = (data: BusinessStatistics, branchId?: string) =>
   const operating = sum(data.expenses, (row) => !branchId || row.branchId === branchId ? row.amount : 0);
   const revenue = bookingRevenue + salesRevenue;
   const cogs = products.some((row) => row.cost === null) ? null : sum(products, (row) => row.cost ?? 0);
-  const costs = cogs === null ? null : cogs + operating;
-  const profit = costs === null ? null : revenue - costs;
+  const costs = operating;
+  const profit = revenue - costs;
   return { revenue, bookingRevenue, salesRevenue, cogs, operating, costs, profit,
-    margin: profit === null ? null : percent(profit, revenue) };
+    margin: percent(profit, revenue) };
 };

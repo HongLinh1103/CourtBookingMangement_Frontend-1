@@ -1,4 +1,5 @@
 import React, { memo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   Sheet,
@@ -10,11 +11,15 @@ import {
 import type { BookingItem } from '../types/booking';
 import { useBookingDetail } from '@/features/bookings/hooks/useBookingDetail';
 import { useUpdateBookingStatus } from '@/features/bookings/hooks/useUpdateBookingStatus';
+import { BOOKING_QUERY_KEYS } from '@/features/bookings/api/booking.query';
+import { request } from '@/lib/axios';
+import { CashBookingScheduleDialog } from './CashBookingScheduleDialog';
 import { BookingDetails } from './BookingDetails';
 import { BookingDetailSkeleton } from './BookingDetailSkeleton';
 import { BookingStatusBadge } from './BookingStatusBadge';
 import { CheckOutBookingDialog } from './CheckOutBookingDialog';
 import { BookingPaymentDialog } from './BookingPaymentDialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import {
   AlertTriangle,
@@ -29,7 +34,7 @@ import {
 } from 'lucide-react';
 import { toBookingTypeEnum } from '../utils/booking.utils';
 import { getBookingActionCapabilities } from '../utils/booking-action-capabilities';
-import { formatCurrency } from '@/features/bookings/utils/booking.mapper';
+import { formatBookingDate, formatBookingTime, formatCurrency } from '@/features/bookings/utils/booking.mapper';
 import { toast } from '@/lib/toast';
 import { useAuthorization } from '@/features/auth/authorization';
 import { PERMISSIONS as P } from '@/shared/constants/permissions';
@@ -44,6 +49,9 @@ export interface BookingDetailDrawerProps {
   onCheckOut?: (booking: BookingItem) => void;
   onCancel?: (booking: BookingItem) => void;
   mode?: 'ADMIN' | 'CUSTOMER';
+  courts?: { id: string; name: string }[];
+  requestedCancelId?: string | null;
+  onDismissCancelRequest?: () => void;
 }
 
 export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
@@ -57,13 +65,27 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
     onCheckOut,
     onCancel,
     mode = 'ADMIN',
+    courts = [],
+    requestedCancelId,
+    onDismissCancelRequest,
   }) => {
     const { t } = useTranslation();
-    const { hasPermission, hasAllPermissions } = useAuthorization();
+    const { hasPermission } = useAuthorization();
     const canManage = (permission: string) => mode === 'CUSTOMER' || hasPermission(permission);
 
     const [isCheckOutModalOpen, setIsCheckOutModalOpen] = useState(false);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+    const [cancelConfirmId, setCancelConfirmId] = useState<string | null>(null);
+    const [scheduleBookingId, setScheduleBookingId] = useState<string | null>(null);
+    const queryClient = useQueryClient();
+    const cancelCash = useMutation({
+      mutationFn: (id: string) => request<boolean>({ url: `/bookings/${id}/cash-schedule`, method: 'DELETE' }),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_KEYS.courtStatus });
+        void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_KEYS.all });
+      },
+      retry: false,
+    });
 
     // Priority: Explicit bookingId prop, fallback to booking?.id
     const targetBookingId = bookingId ?? booking?.id;
@@ -93,7 +115,15 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
       checkedIn: booking?.checkedIn,
     });
 
-    const isUpdatingStatus = updateStatusMutation.isPending;
+    const canManageCashSchedule = mode === 'ADMIN'
+      && bookingDetail?.paymentMethod?.toUpperCase() === 'CASH'
+      && bookingDetail.paymentStatus?.toUpperCase() === 'UNPAID'
+      && bookingDetail.paidAmount === 0
+      && ['PENDING', 'CONFIRMED'].includes(bookingDetail.bookingStatus.toUpperCase());
+    const selectedSlot = bookingDetail?.details?.find((item) =>
+      item.courtId === booking?.courtId && item.startTime.slice(0, 5) === booking.startTime.slice(0, 5))
+      ?? bookingDetail?.details?.[0];
+    const isUpdatingStatus = updateStatusMutation.isPending || cancelCash.isPending;
 
     // Provide effective BookingItem for action handlers (edit, check-in, check-out, cancel)
     const getEffectiveBooking = (): BookingItem | null => {
@@ -159,30 +189,25 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
     };
 
     // Handler: Cancel booking (PATCH /api/bookings/{id} with status: "CANCELLED")
+    const dismissCancelConfirmation = () => {
+      setCancelConfirmId(null);
+      onDismissCancelRequest?.();
+    };
+
     const handleCancelClick = async () => {
-      if (!targetBookingId || capabilities.isCancelled || isUpdatingStatus) return;
-
-      const customerDisplay = bookingDetail?.customerName || booking?.customerName || '';
-      const confirmMsg = customerDisplay
-        ? t(
-            'courtStatus.detail.confirmCancelWithCustomer',
-            `Bạn có chắc chắn muốn hủy lịch đặt của ${customerDisplay}?`,
-          )
-        : t(
-            'courtStatus.detail.confirmCancel',
-            'Bạn có chắc chắn muốn hủy lịch đặt sân này không?',
-          );
-
-      if (!window.confirm(confirmMsg)) return;
+      if (!targetBookingId || capabilities.isCancelled || isUpdatingStatus ||
+        (mode === 'ADMIN' && !canManageCashSchedule)) return;
 
       try {
-        await updateStatusMutation.mutateAsync({
-          bookingId: targetBookingId,
-          status: 'CANCELLED',
-        });
+        if (mode === 'ADMIN') {
+          await cancelCash.mutateAsync(targetBookingId);
+        } else {
+          await updateStatusMutation.mutateAsync({ bookingId: targetBookingId, status: 'CANCELLED' });
+        }
         toast.success(t('courtStatus.detail.cancelSuccess', 'Hủy lịch đặt sân thành công!'));
         const eff = getEffectiveBooking();
-        if (eff) onCancel?.({ ...eff, bookingStatus: 'CANCELLED' });
+        if (eff && mode === 'CUSTOMER') onCancel?.({ ...eff, bookingStatus: 'CANCELLED' });
+        dismissCancelConfirmation();
         onClose();
       } catch (err: unknown) {
         const errorMsg =
@@ -314,18 +339,22 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
                 {!capabilities.isReadOnly ? (
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center gap-2">
-                      {/* Edit Button */}
-                      {capabilities.canEdit && onEdit && canManage(P.BOOKING_UPDATE) && (
+                      {capabilities.canEdit && canManage(P.BOOKING_UPDATE) &&
+                        (canManageCashSchedule ? Boolean(selectedSlot) : Boolean(onEdit)) && (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           className="flex-1 cursor-pointer text-xs font-semibold"
-                          onClick={() => {
-                            const eff = getEffectiveBooking();
-                            if (eff) onEdit(eff);
-                          }}
                           disabled={isUpdatingStatus}
+                          onClick={() => {
+                            if (canManageCashSchedule) {
+                              setScheduleBookingId(targetBookingId ?? null);
+                              return;
+                            }
+                            const effectiveBooking = getEffectiveBooking();
+                            if (effectiveBooking) onEdit?.(effectiveBooking);
+                          }}
                         >
                           <Edit className="mr-1 size-3.5 text-blue-600" />
                           {t('common.edit', 'Chỉnh sửa')}
@@ -389,17 +418,17 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
                     </div>
 
                     {/* Cancel Booking Button */}
-                    {capabilities.canCancel && (mode === 'CUSTOMER' || hasAllPermissions([P.BOOKING_CANCEL, P.BOOKING_STATUS_UPDATE])) && (
+                    {capabilities.canCancel && (mode === 'CUSTOMER' || (canManageCashSchedule && hasPermission(P.BOOKING_CANCEL))) && (
                       <Button
                         type="button"
                         variant="danger"
                         size="sm"
                         className="w-full cursor-pointer text-xs font-semibold"
-                        onClick={handleCancelClick}
+                        onClick={() => setCancelConfirmId(targetBookingId ?? null)}
                         disabled={isUpdatingStatus}
                       >
                         {isUpdatingStatus &&
-                        updateStatusMutation.variables?.status === 'CANCELLED' ? (
+                        (cancelCash.isPending || updateStatusMutation.variables?.status === 'CANCELLED') ? (
                           <>
                             <Loader2 className="mr-1 size-3.5 animate-spin" />
                             {t('courtStatus.detail.cancelling', 'Đang hủy lịch...')}
@@ -429,6 +458,65 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
           </SheetContent>
         </Sheet>
 
+        {isOpen && targetBookingId &&
+          (cancelConfirmId === targetBookingId || (requestedCancelId === targetBookingId &&
+            canManageCashSchedule && hasPermission(P.BOOKING_CANCEL))) && (
+          <Dialog open onOpenChange={(open) => { if (!open && !isUpdatingStatus) dismissCancelConfirmation(); }}>
+            <DialogContent closeDisabled={isUpdatingStatus}>
+              <DialogHeader>
+                <DialogTitle>Xác nhận hủy lịch đặt sân</DialogTitle>
+                <DialogDescription>
+                  Kiểm tra thông tin bên dưới trước khi xác nhận hủy.
+                </DialogDescription>
+              </DialogHeader>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-slate-50 p-3 text-sm">
+                <dt className="text-slate-600">Mã booking</dt>
+                <dd className="break-all font-semibold">{bookingDetail?.bookingCode || booking?.bookingNumber || '—'}</dd>
+                <dt className="text-slate-600">Tên khách</dt>
+                <dd className="break-words font-semibold">{bookingDetail?.customerName || booking?.customerName || '—'}</dd>
+                {bookingDetail?.details?.length ? (
+                  <>
+                    <dt className="text-slate-600">Sân và khung giờ</dt>
+                    <dd>
+                      <ul className="max-h-48 space-y-2 overflow-y-auto">
+                        {bookingDetail.details.map((slot) => (
+                          <li key={slot.bookingDetailId}>
+                            <p className="font-semibold">{slot.courtName}</p>
+                            <p>{formatBookingDate(slot.bookingDate)} · {formatBookingTime(slot.startTime)}–{formatBookingTime(slot.endTime)}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </>
+                ) : (
+                  <>
+                    <dt className="text-slate-600">Sân</dt>
+                    <dd className="font-semibold">{bookingDetail?.courtName || booking?.courtName || '—'}</dd>
+                    <dt className="text-slate-600">Khung giờ</dt>
+                    <dd>{booking?.startTime ? `${formatBookingDate(booking.date)} · ${formatBookingTime(booking.startTime)}–${formatBookingTime(booking.endTime)}` : '—'}</dd>
+                  </>
+                )}
+              </dl>
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={isUpdatingStatus}
+                  onClick={dismissCancelConfirmation}>Giữ lịch</Button>
+                <Button type="button" variant="danger" loading={isUpdatingStatus} disabled={isUpdatingStatus}
+                  onClick={() => void handleCancelClick()}>Xác nhận hủy</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+
+        {isOpen && bookingDetail && selectedSlot && scheduleBookingId === bookingDetail.bookingId && (
+          <CashBookingScheduleDialog booking={bookingDetail} selectedSlot={selectedSlot} courts={courts}
+            onClose={() => setScheduleBookingId(null)}
+            onSave={() => {
+              setScheduleBookingId(null);
+              void refetch();
+            }}
+          />
+        )}
+
         {/* Check-Out Review & Payment Settlement Dialog */}
         {bookingDetail && (
           <CheckOutBookingDialog
@@ -440,7 +528,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = memo(
         )}
 
         {/* Quick Mid-Session Payment Dialog */}
-        {bookingDetail && (
+        {bookingDetail && isPaymentModalOpen && (
           <BookingPaymentDialog
             isOpen={isPaymentModalOpen}
             onClose={() => setIsPaymentModalOpen(false)}

@@ -16,6 +16,7 @@ export interface ProductCategory {
 
 export interface Product {
   id: string;
+  productCode: string;
   categoryId: string;
   categoryName: string;
   sku: string;
@@ -46,6 +47,8 @@ export interface CustomerLookup {
 }
 
 export interface BranchProduct {
+  isActive: boolean;
+  productCode: string;
   productId: string;
   categoryId: string;
   categoryName: string;
@@ -56,6 +59,7 @@ export interface BranchProduct {
   trackInventory: boolean;
   sellingPrice: number;
   costPrice: number | null;
+  defaultCostPrice: number | null;
   isAvailableForSale: boolean;
   displayOrder: number;
 }
@@ -75,6 +79,8 @@ export interface InventoryBalance {
 }
 
 export interface StockMovement {
+  orderCode: string | null;
+  productCode: string;
   supplierName?: string | null;
   unit: string;
   isDraft: boolean;
@@ -201,6 +207,21 @@ export interface CheckoutRequest {
   bookingId?: string;
   paymentMethodCode: 'CASH' | 'MOMO' | 'BANK_TRANSFER';
   cashTendered?: number;
+  expectedTransferAmount?: number;
   notes?: string;
   items: Array<{ productId: string; quantity: number }>;
+}
+
+export interface PosTransferQr {
+  amount: number;
+  paymentCode: string;
+  qrUrl: string;
+  bankCode: string;
+  bankAccountNumber: string;
+  accountHolderName: string;
+}
+
+export interface PosTransferStatus {
+  status: 'PENDING' | 'COMPLETED' | 'REVIEW';
+  order?: SalesOrder | null;
 }

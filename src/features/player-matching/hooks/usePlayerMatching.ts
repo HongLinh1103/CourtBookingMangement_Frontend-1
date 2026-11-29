@@ -96,7 +96,10 @@ export const usePublishPlayerMatchDraft = () => {
   return useMutation({
     mutationFn: (id: string) => playerMatchingApi.publishPlayerMatchDraft(id),
     retry: false,
-    onSuccess: () => invalidateRoomLifecycleQueries(queryClient),
+    onSuccess: () => Promise.all([
+      invalidateRoomLifecycleQueries(queryClient),
+      queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_KEYS.myBookings() }),
+    ]),
   });
 };
 
@@ -106,7 +109,10 @@ export const useCancelPlayerMatch = () => {
   return useMutation({
     mutationFn: (id: string) => playerMatchingApi.cancelPlayerMatch(id),
     retry: false,
-    onSuccess: () => invalidateRoomLifecycleQueries(queryClient),
+    onSuccess: () => Promise.all([
+      invalidateRoomLifecycleQueries(queryClient),
+      queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_KEYS.myBookings() }),
+    ]),
   });
 };
 

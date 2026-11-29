@@ -1,14 +1,21 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { paths } from '@/app/router/paths';
 import { StatusBadge, tableStyles } from '@/components/management';
 import { useLocaleFormatters } from '@/hooks/useLocaleFormatters';
 import type { StaffListItem } from '../types/staff.types';
 
-const columns = ['staffCode', 'staff', 'email', 'phoneNumber', 'assignments', 'lastLogin', 'status', 'created'] as const;
+const columns = ['staffCode', 'staff', 'email', 'phoneNumber', 'assignments', 'lastLogin', 'status', 'created', 'actions'] as const;
 
-export const StaffTable = ({ staff }: { staff: StaffListItem[] }) => {
+export const StaffTable = ({ staff, onEdit, onDeactivate, canEdit, canDeactivate }: {
+  staff: StaffListItem[];
+  onEdit: (person: StaffListItem) => void;
+  onDeactivate: (person: StaffListItem) => void;
+  canEdit: (person: StaffListItem) => boolean;
+  canDeactivate: (person: StaffListItem) => boolean;
+}) => {
   const { t } = useTranslation();
   const { formatDate } = useLocaleFormatters();
   const labels = columns.map((column) => t(`staffManagement.columns.${column}`));
@@ -35,6 +42,15 @@ export const StaffTable = ({ staff }: { staff: StaffListItem[] }) => {
         </StatusBadge>
       ),
       created: <span className="whitespace-nowrap">{formatDate(person.createdAt)}</span>,
+      actions: (
+        <div className="flex flex-wrap gap-2">
+          {canEdit(person) && <Button type="button" variant="outline" size="sm" onClick={() => onEdit(person)}>{t('staffManagement.manage.edit')}</Button>}
+          {canDeactivate(person) && (
+            <Button type="button" variant="danger" size="sm" disabled={person.status === 'INACTIVE'}
+              onClick={() => onDeactivate(person)}>{t('staffManagement.manage.delete')}</Button>
+          )}
+        </div>
+      ),
     };
     return { id: person.userId, values };
   });

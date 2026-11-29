@@ -83,7 +83,6 @@ export const CourtStatusPage: React.FC = () => {
     refetch,
     updateBooking,
     isUpdating,
-    cancelBooking,
     checkIn,
     checkOut,
   } = useCourtStatus(filterParams);
@@ -181,15 +180,13 @@ export const CourtStatusPage: React.FC = () => {
     [openCreateDialog, selectedDate, selectedBranch, holdId, t],
   );
 
-  const handleCancelBooking = useCallback(
-    async (booking: CourtScheduleBoardBooking | BookingItem) => {
-      if (window.confirm(`Bạn có chắc chắn muốn hủy lịch đặt của ${booking.customerName}?`)) {
-        await cancelBooking(booking.id);
-        closeDetailDrawer();
-      }
-    },
-    [cancelBooking, closeDetailDrawer],
-  );
+  const [requestedCancelId, setRequestedCancelId] = useState<string | null>(null);
+  const handleCancelBooking = (booking: CourtScheduleBoardBooking) => {
+    const found = bookings.find((item) => item.id === booking.id);
+    if (!found) return;
+    setRequestedCancelId(found.id);
+    openDetailDrawer(found);
+  };
 
   const handleCheckIn = useCallback(
     async (booking: CourtScheduleBoardBooking | BookingItem) => {
@@ -401,13 +398,18 @@ export const CourtStatusPage: React.FC = () => {
         bookingId={selectedBooking?.id}
         booking={selectedBooking}
         isOpen={isDetailDrawerOpen}
-        onClose={closeDetailDrawer}
+        requestedCancelId={requestedCancelId}
+        onDismissCancelRequest={() => setRequestedCancelId(null)}
+        onClose={() => {
+          setRequestedCancelId(null);
+          closeDetailDrawer();
+        }}
         onEdit={(b) => {
           closeDetailDrawer();
           openEditDialog(b);
         }}
         onCheckIn={handleCheckIn}
-        onCancel={handleCancelBooking}
+        courts={courts.filter((court) => court.isActive)}
       />
 
       {/* Create / Edit Booking Modal Dialog */}

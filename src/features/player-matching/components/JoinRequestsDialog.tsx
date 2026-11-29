@@ -35,13 +35,19 @@ const RequestCard = ({
   request,
   activeAction,
   error,
-  onApprove,
+  roomTime,
+  selected,
+  disabled,
+  onSelect,
   onReject,
 }: {
   request: PlayerMatchJoinRequest;
   activeAction?: 'approve' | 'reject';
   error?: string;
-  onApprove: (request: PlayerMatchJoinRequest) => void;
+  roomTime: string;
+  selected: boolean;
+  disabled: boolean;
+  onSelect: (checked: boolean) => void;
   onReject: (request: PlayerMatchJoinRequest) => void;
 }) => {
   const { t, i18n } = useTranslation();
@@ -56,9 +62,20 @@ const RequestCard = ({
   return (
     <article className="border-line bg-surface rounded-xl border p-4">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h3 className="text-content-primary truncate font-semibold">{fullName}</h3>
-          {skillLabel && <p className="text-content-secondary mt-1 text-sm">{skillLabel}</p>}
+        <div className="flex min-w-0 items-start gap-3">
+          <input type="checkbox" checked={selected} disabled={disabled} onChange={(event) => onSelect(event.target.checked)}
+            aria-label={t('playerMatch.joinRequests.selectApplicant', { name: fullName })}
+            className="mt-1 size-4 shrink-0 accent-emerald-700" />
+          <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h3 className="text-content-primary break-words font-semibold">{fullName}</h3>
+            {request.phoneNumber && (
+              <a href={`tel:${request.phoneNumber}`} className="text-sm font-medium text-emerald-800 hover:underline">
+                {request.phoneNumber}
+              </a>
+            )}
+          </div>
+
           <p className="text-content-secondary mt-1 text-xs">
             {t('playerMatch.joinRequests.requestedAt', {
               date: requestedAt.isValid()
@@ -79,11 +96,12 @@ const RequestCard = ({
             </div>
           )}
         </div>
-        <div className="grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-2">
+          </div>
+        <div className="shrink-0">
           <Button
             type="button"
             variant="outline"
-            disabled={Boolean(activeAction)}
+            disabled={disabled}
             aria-busy={activeAction === 'reject'}
             aria-label={t('playerMatch.joinRequests.rejectApplicant', {
               name: fullName,
@@ -94,21 +112,27 @@ const RequestCard = ({
               ? t('playerMatch.joinRequests.rejecting')
               : t('playerMatch.joinRequests.reject')}
           </Button>
-          <Button
-            type="button"
-            disabled={Boolean(activeAction)}
-            aria-busy={activeAction === 'approve'}
-            aria-label={t('playerMatch.joinRequests.approveApplicant', {
-              name: fullName,
-            })}
-            onClick={() => onApprove(request)}
-          >
-            {activeAction === 'approve'
-              ? t('playerMatch.joinRequests.approving')
-              : t('playerMatch.joinRequests.approve')}
-          </Button>
         </div>
       </div>
+      <details className="mt-3 rounded-lg border border-line bg-surface-muted px-3 py-2">
+        <summary className="cursor-pointer text-sm font-semibold text-emerald-800">
+          {t('playerMatch.joinRequests.applicantDetails')}
+        </summary>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt className="text-content-secondary">{t('playerMatch.filters.skillLevel')}</dt>
+          <dd>{skillLabel ?? t('playerMatch.joinRequests.notShared')}</dd>
+          <dt className="text-content-secondary">{t('playerMatch.filters.genderPreference')}</dt>
+          <dd>{request.gender
+            ? t(`playerMatchingProfile.gender.${request.gender.toLowerCase()}`, { defaultValue: request.gender })
+            : t('playerMatch.joinRequests.notShared')}</dd>
+          <dt className="text-content-secondary">{t('playerMatch.joinRequests.requestedTime')}</dt>
+          <dd>{roomTime}</dd>
+          <dt className="text-content-secondary">{t('playerMatch.joinRequests.preferredTime')}</dt>
+          <dd>{request.preferredStartTime && request.preferredEndTime
+            ? `${formatBookingTime(request.preferredStartTime)} – ${formatBookingTime(request.preferredEndTime)}`
+            : t('playerMatch.joinRequests.notShared')}</dd>
+        </dl>
+      </details>
       {error && (
         <p role="alert" className="text-danger mt-3 text-sm">
           {error}
@@ -138,22 +162,26 @@ export const JoinRequestsDialog = ({
   const query = usePlayerMatchJoinRequests(match?.id, 'PENDING', open);
   const approveMutation = useApproveJoinRequest();
   const rejectMutation = useRejectJoinRequest();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [approvingSelected, setApprovingSelected] = useState(false);
+  const approveLock = useRef(false);
   const [activeActions, setActiveActions] = useState<Record<string, 'approve' | 'reject'>>({});
   const activeRequestIds = useRef(new Set<string>());
   const requestListRef = useRef<HTMLElement>(null);
   const focusListOnRejectClose = useRef(false);
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
-  const [approveRequest, setApproveRequest] = useState<PlayerMatchJoinRequest | null>(null);
-  const [approveDialogOpen, setApproveDialogOpen] = useState(false);
   const [rejectRequest, setRejectRequest] = useState<PlayerMatchJoinRequest | null>(null);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const date = match ? dayjs(match.matchDate) : null;
-  const isProcessing = Object.keys(activeActions).length > 0;
-  const focusListOnApproveClose = useRef(false);
+  const isProcessing = approvingSelected || Object.keys(activeActions).length > 0;
+  const pending = query.data ?? [];
+  const selected = pending.filter((request) => selectedIds.includes(request.requestId));
+  const allSelected = pending.length > 0 && selected.length === pending.length;
 
   const processAction = async (
     action: 'approve' | 'reject',
     request: PlayerMatchJoinRequest,
+    notify = true,
   ) => {
     if (!match || activeRequestIds.current.has(request.requestId)) return false;
 
@@ -177,7 +205,7 @@ export const JoinRequestsDialog = ({
         await rejectMutation.mutateAsync(variables);
       }
 
-      toast.success(
+      if (notify) toast.success(
         t(`playerMatch.joinRequests.${action}Success`),
         t(`playerMatch.joinRequests.${action}SuccessDescription`, {
           fullName: request.fullName?.trim() || t('playerMatch.joinRequests.unknownApplicant'),
@@ -209,7 +237,7 @@ export const JoinRequestsDialog = ({
                 : t('playerMatch.joinRequests.processFailed');
 
       setActionErrors((current) => ({ ...current, [request.requestId]: message }));
-      toast.error(t('playerMatch.joinRequests.processErrorTitle'), message);
+      if (notify) toast.error(t('playerMatch.joinRequests.processErrorTitle'), message);
       return false;
     } finally {
       activeRequestIds.current.delete(request.requestId);
@@ -221,13 +249,23 @@ export const JoinRequestsDialog = ({
     }
   };
 
-  const handleConfirmApprove = async () => {
-    if (!approveRequest) return;
-    const succeeded = await processAction('approve', approveRequest);
-    if (succeeded) {
-      focusListOnApproveClose.current = true;
-      setApproveDialogOpen(false);
-      setApproveRequest(null);
+  const approveSelected = async () => {
+    if (approveLock.current || isProcessing || selected.length === 0) return;
+    approveLock.current = true;
+    setApprovingSelected(true);
+    const approvedIds: string[] = [];
+    try {
+      for (const request of selected) {
+        if (await processAction('approve', request, false)) approvedIds.push(request.requestId);
+      }
+      setSelectedIds((current) => current.filter((id) => !approvedIds.includes(id)));
+      if (approvedIds.length > 0) {
+        toast.success(t('playerMatch.joinRequests.approvedCount', { count: approvedIds.length }));
+      }
+      requestListRef.current?.focus();
+    } finally {
+      approveLock.current = false;
+      setApprovingSelected(false);
     }
   };
 
@@ -245,7 +283,11 @@ export const JoinRequestsDialog = ({
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen && isProcessing) return;
+        if (!nextOpen && (isProcessing || approveLock.current)) return;
+        if (!nextOpen) {
+          setSelectedIds([]);
+          setActionErrors({});
+        }
         onOpenChange(nextOpen);
       }}
     >
@@ -290,9 +332,17 @@ export const JoinRequestsDialog = ({
           className="min-h-0 space-y-3 overflow-y-auto outline-none"
           aria-live="polite"
         >
-          <h2 className="text-content-primary text-sm font-bold">
-            {t('playerMatch.joinRequests.pending')}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-content-primary text-sm font-bold">{t('playerMatch.joinRequests.pending')}</h2>
+            {pending.length > 0 && (
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="size-4 accent-emerald-700" checked={allSelected} disabled={isProcessing}
+                  ref={(input) => { if (input) input.indeterminate = !allSelected && selected.length > 0; }}
+                  onChange={(event) => setSelectedIds(event.target.checked ? pending.map((request) => request.requestId) : [])} />
+                {t('playerMatch.joinRequests.selectAll')}
+              </label>
+            )}
+          </div>
           {query.isLoading ? (
             <div role="status" aria-label={t('playerMatch.joinRequests.loading')} className="space-y-3">
               <RequestCardSkeleton />
@@ -322,12 +372,13 @@ export const JoinRequestsDialog = ({
                 <RequestCard
                   key={request.requestId}
                   request={request}
+                  roomTime={match ? `${date?.isValid() ? date.format('DD/MM/YYYY') : match.matchDate} · ${formatBookingTime(match.startTime)} – ${formatBookingTime(match.endTime)}` : '—'}
                   activeAction={activeActions[request.requestId]}
                   error={actionErrors[request.requestId]}
-                  onApprove={(selectedRequest) => {
-                    setApproveRequest(selectedRequest);
-                    setApproveDialogOpen(true);
-                  }}
+                  disabled={isProcessing}
+                  selected={selectedIds.includes(request.requestId)}
+                  onSelect={(checked) => setSelectedIds((current) =>
+                    checked ? [...current, request.requestId] : current.filter((id) => id !== request.requestId))}
                   onReject={(selectedRequest) => {
                     setRejectRequest(selectedRequest);
                     setRejectDialogOpen(true);
@@ -337,86 +388,15 @@ export const JoinRequestsDialog = ({
             </div>
           )}
         </section>
-      </DialogContent>
-      <Dialog
-        open={approveDialogOpen}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen && approveRequest && activeActions[approveRequest.requestId] === 'approve') {
-            return;
-          }
-          setApproveDialogOpen(nextOpen);
-          if (!nextOpen) setApproveRequest(null);
-        }}
-      >
-        <DialogContent
-          className="border-line bg-surface text-content-primary w-[calc(100%-1rem)] max-w-md"
-          closeDisabled={
-            Boolean(approveRequest && activeActions[approveRequest.requestId] === 'approve')
-          }
-          onEscapeKeyDown={(event) => {
-            if (approveRequest && activeActions[approveRequest.requestId] === 'approve') {
-              event.preventDefault();
-            }
-          }}
-          onPointerDownOutside={(event) => {
-            if (approveRequest && activeActions[approveRequest.requestId] === 'approve') {
-              event.preventDefault();
-            }
-          }}
-          onCloseAutoFocus={(event) => {
-            if (focusListOnApproveClose.current) {
-              event.preventDefault();
-              focusListOnApproveClose.current = false;
-              requestListRef.current?.focus();
-            }
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{t('playerMatch.joinRequests.approveConfirmTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('playerMatch.joinRequests.approveConfirmDescription', {
-                fullName:
-                  approveRequest?.fullName?.trim() ||
-                  t('playerMatch.joinRequests.unknownApplicant'),
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          {approveRequest && actionErrors[approveRequest.requestId] && (
-            <p role="alert" className="text-danger text-sm">
-              {actionErrors[approveRequest.requestId]}
-            </p>
-          )}
+        {pending.length > 0 && (
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={
-                Boolean(approveRequest && activeActions[approveRequest.requestId] === 'approve')
-              }
-              onClick={() => {
-                setApproveDialogOpen(false);
-                setApproveRequest(null);
-              }}
-            >
-              {t('playerMatch.joinRequests.cancel')}
-            </Button>
-            <Button
-              type="button"
-              disabled={
-                Boolean(approveRequest && activeActions[approveRequest.requestId] === 'approve')
-              }
-              aria-busy={
-                Boolean(approveRequest && activeActions[approveRequest.requestId] === 'approve')
-              }
-              onClick={() => void handleConfirmApprove()}
-            >
-              {approveRequest && activeActions[approveRequest.requestId] === 'approve'
-                ? t('playerMatch.joinRequests.approving')
-                : t('playerMatch.joinRequests.approve')}
+            <Button type="button" size="md" loading={approvingSelected} disabled={isProcessing || selected.length === 0}
+              onClick={() => void approveSelected()}>
+              {approvingSelected ? t('playerMatch.joinRequests.approving') : t('playerMatch.joinRequests.approveSelected', { count: selected.length })}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+      </DialogContent>
       <Dialog
         open={rejectDialogOpen}
         onOpenChange={(nextOpen) => {

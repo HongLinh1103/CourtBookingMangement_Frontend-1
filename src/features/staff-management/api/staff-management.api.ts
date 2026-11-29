@@ -8,6 +8,7 @@ import type {
   StaffListParams,
   StaffListResult,
   StaffOwnedBranch,
+  UpdateStaffRequest,
 } from '../types/staff.types';
 
 const fail = (response: ApiErrorResponse): never => {
@@ -64,4 +65,14 @@ export const resendStaffActivation = async (userId: string): Promise<CreateStaff
   );
   if (!response.success) return fail(response);
   return response.data;
+};
+
+export const updateStaff = async (userId: string, request: UpdateStaffRequest): Promise<void> => {
+  const { data } = await http.put<ApiResponse<boolean>>(`/branch-owner/staff/${encodeURIComponent(userId)}`, request);
+  if (!data.success) fail(data);
+};
+
+export const deactivateStaff = async (userId: string): Promise<void> => {
+  const { data } = await http.delete<ApiResponse<boolean>>(`/branch-owner/staff/${encodeURIComponent(userId)}`);
+  if (!data.success) fail(data);
 };

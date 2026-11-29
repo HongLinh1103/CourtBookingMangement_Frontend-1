@@ -58,8 +58,8 @@ export interface UpdateBranchRequest {
   address: string;
   city: string;
   district: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   phoneNumber: string;
   timeZone: string;
   supportsInstantBooking: boolean;

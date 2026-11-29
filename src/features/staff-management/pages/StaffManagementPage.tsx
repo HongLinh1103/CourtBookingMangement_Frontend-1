@@ -14,10 +14,11 @@ import {
 } from '@/components/management';
 import { Button } from '@/components/ui/button';
 import type { ApiErrorShape } from '@/types/api';
+import { StaffManageDialog } from '../components/StaffManageDialog';
 import { StaffTable } from '../components/StaffTable';
 import { StaffCreateDialog } from '../components/StaffCreateDialog';
 import { useStaffAccess, useStaffBranches, useStaffList } from '../hooks/useStaffManagement';
-import type { StaffListParams, StaffSortField, StaffStatus } from '../types/staff.types';
+import type { StaffListItem, StaffListParams, StaffSortField, StaffStatus } from '../types/staff.types';
 
 const SORT_FIELDS: StaffSortField[] = ['displayName', 'email', 'staffCode', 'status', 'createdAt', 'lastLoginAt'];
 const STATUSES: StaffStatus[] = ['ACTIVE', 'INACTIVE'];
@@ -31,6 +32,7 @@ const StaffList = () => {
   const [filters, setFilters] = useState<StaffListParams>(DEFAULT_FILTERS);
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [action, setAction] = useState<{ person: StaffListItem; kind: 'edit' | 'deactivate' } | null>(null);
   const list = useStaffList(filters);
   const branches = useStaffBranches();
   const creatableBranches = branches.data?.filter((branch) => branch.canCreateStaff === true) ?? [];
@@ -83,7 +85,7 @@ const StaffList = () => {
           </div>
         )}
       />
-      <p id="staff-actions-later" className="text-sm text-slate-600">{t('staffManagement.actionsLater')}</p>
+      {action && <StaffManageDialog {...action} branches={branches.data ?? []} onClose={() => setAction(null)} />}
       {branches.isSuccess && !branches.isFetching && creatableBranches.length === 0 && (
         <p className="text-sm text-slate-600">
           {t(branches.data.length === 0 ? 'staffManagement.noOwnedBranches' : 'staffManagement.create.noPermission')}
@@ -156,7 +158,14 @@ const StaffList = () => {
           />
         ) : (
           <div className={tableStyles.container}>
-            {list.data.data.length > 0 ? <StaffTable staff={list.data.data} /> : (
+            {list.data.data.length > 0 ? <StaffTable staff={list.data.data}
+              canEdit={(person) => person.branches.length > 0 && person.branches.every((assignment) =>
+                branches.data?.some((branch) => branch.branchId === assignment.branchId && branch.canUpdateStaff))}
+              canDeactivate={(person) => person.branches.length > 0 && person.branches.every((assignment) =>
+                branches.data?.some((branch) => branch.branchId === assignment.branchId && branch.canDeactivateStaff))}
+              onEdit={(person) => setAction({ person, kind: 'edit' })}
+              onDeactivate={(person) => setAction({ person, kind: 'deactivate' })}
+            /> : (
               <div className="p-6 text-center">
                 <p>{t('staffManagement.outOfRange')}</p>
                 <Button type="button" variant="outline" size="sm" className="mt-3 min-h-11" onClick={() => setFilters((current) => ({ ...current, page: 1 }))}>{t('staffManagement.firstPage')}</Button>

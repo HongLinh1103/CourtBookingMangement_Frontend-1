@@ -106,16 +106,16 @@ export const MyBookingCard = ({
           </span>
         </div>
 
-        <div className="border-line flex flex-col gap-3 border-t pt-4 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
+        <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <div>
             <p className="text-content-secondary text-xs">Tổng tiền</p>
             <p className="text-brand-700 text-lg font-extrabold tabular-nums">
               {formatCurrency(booking.totalAmount)}
             </p>
           </div>
-          <div className="flex flex-col gap-2 min-[420px]:flex-row">
+          <div className="flex min-w-0 max-w-full flex-1 basis-64 flex-wrap gap-2 sm:justify-end">
             {booking.paymentMethod.toUpperCase() === 'SEPAY' && (
-              <Button asChild variant="outline" className="min-h-11">
+              <Button asChild variant="outline" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal px-3 py-2 text-center">
                 <Link to={paths.sePayPayment(booking.bookingId)}>{t('booking.payment.viewStatus')}</Link>
               </Button>
             )}
@@ -123,7 +123,8 @@ export const MyBookingCard = ({
               <Button
                 type="button"
                 variant="outline"
-                className="border-brand-200 text-brand-700 hover:bg-brand-50 hover:text-brand-800 min-h-11 w-full gap-2 min-[420px]:w-auto"
+                size="sm"
+                className="border-brand-200 text-brand-700 hover:bg-brand-50 hover:text-brand-800 h-auto min-h-11 max-w-full whitespace-normal px-3 py-2 text-center"
                 onClick={() => onCreatePlayerMatch(booking)}
               >
                 <UsersRound aria-hidden="true" className="size-4" />
@@ -133,7 +134,8 @@ export const MyBookingCard = ({
             <Button
               type="button"
               variant="outline"
-              className="border-brand-200 text-brand-700 hover:bg-brand-50 hover:text-brand-800 min-h-11 w-full gap-2 min-[420px]:w-auto"
+              size="sm"
+              className="border-brand-200 text-brand-700 hover:bg-brand-50 hover:text-brand-800 h-auto min-h-11 max-w-full whitespace-normal px-3 py-2 text-center"
               aria-label={`Xem chi tiết đặt sân ${booking.bookingCode || booking.bookingId}`}
               onClick={() => onViewDetails(booking.bookingId)}
             >

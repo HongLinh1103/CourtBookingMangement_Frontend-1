@@ -30,13 +30,20 @@ export interface OwnerPage {
 export type OwnerListItem = Owner | (Omit<Owner, 'id'> & { id: null });
 
 export interface CreateOwnerRequest {
-  userId: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  initialPassword: string;
   businessName: string;
   taxId?: string;
   isActive: boolean;
 }
 
 export interface UpdateOwnerRequest {
+  fullName?: string;
+  email?: string;
+  phoneNumber?: string;
+  initialPassword?: string;
   businessName: string;
   taxId?: string;
   isActive: boolean;

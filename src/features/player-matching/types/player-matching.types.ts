@@ -7,8 +7,10 @@ export type MatchGender = 'All' | 'Male' | 'Female' | 'Mixed' | 'Any';
 
 export type MatchStatus = 'DRAFT' | 'OPEN' | 'FULL' | 'CANCELLED' | 'EXPIRED';
 
-export type PlayerMatchSkillLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'PROFESSIONAL';
-export type PlayerMatchGenderPreference = 'MALE' | 'FEMALE' | 'BOTH';
+export const PLAYER_MATCH_SKILL_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'PROFESSIONAL'] as const;
+export type PlayerMatchSkillLevel = (typeof PLAYER_MATCH_SKILL_LEVELS)[number];
+export const PLAYER_MATCH_GENDER_OPTIONS = ['MALE', 'FEMALE', 'BOTH'] as const;
+export type PlayerMatchGenderPreference = (typeof PLAYER_MATCH_GENDER_OPTIONS)[number];
 export type PlayerMatchGameType = 'SINGLES' | 'DOUBLES';
 export type PlayerMatchGenderPolicy = 'ANY' | 'SPECIFIC';
 
@@ -147,7 +149,11 @@ export interface PlayerMatchJoinRequest {
   matchId: string;
   userId: string;
   fullName: string | null;
+  phoneNumber?: string | null;
   skillLevel?: PlayerMatchSkillLevel | null;
+  gender?: PlayerMatchingGender | null;
+  preferredStartTime?: string | null;
+  preferredEndTime?: string | null;
   status: string;
   requestedAt: string;
   message?: string | null;

@@ -1,12 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Building2, AlertCircle } from 'lucide-react';
-import {
-  useGetBranchDetail,
-  useUpdateBranch,
-  useBranchPermissions,
-} from '@/hooks/branches';
+import { useBranchPermissions } from '@/hooks/branches';
+import { useBranchDetail } from '@/features/branches/api/useBranchDetail';
+import { useUpdateBranch } from '@/features/branches/hooks/useUpdateBranch';
+import { toBranchEditForm, toBranchUpdateRequest } from '@/features/branches/utils/branch-edit.mapper';
 import { BranchForm } from '@/components/branches';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,7 +18,8 @@ export const BranchEditPage: React.FC = () => {
   const navigate = useNavigate();
   const permissions = useBranchPermissions();
 
-  const { branch, isLoading, isError, error, refetch } = useGetBranchDetail(id);
+  const { data: branch, isLoading, isError, error, refetch } = useBranchDetail(id);
+  const initialData = useMemo(() => branch ? toBranchEditForm(branch) : null, [branch]);
   const { mutateAsync: updateBranchMutation, isPending } = useUpdateBranch();
 
   // Role guard: ADMIN or BRANCH_MANAGER can edit
@@ -44,11 +44,11 @@ export const BranchEditPage: React.FC = () => {
   }
 
   const handleSubmit = async (data: CreateBranchInput) => {
-    if (!id) return;
+    if (!id || !branch) return;
     try {
       await updateBranchMutation({
-        id,
-        data,
+        branchId: id,
+        payload: toBranchUpdateRequest(data, branch),
       });
       navigate(`/admin/branches/${id}`);
     } catch {
@@ -109,7 +109,7 @@ export const BranchEditPage: React.FC = () => {
           </button>
         }
         icon={Building2}
-        title={t('page.editTitle', { name: branch.branchName })}
+        title={t('page.editTitle', { name: branch.name })}
         description={t('page.editDescription')}
         actions={
           <Button
@@ -125,7 +125,8 @@ export const BranchEditPage: React.FC = () => {
 
       {/* Form preloaded with existing data */}
       <BranchForm
-        initialData={branch}
+        key={branch.id}
+        initialData={initialData}
         onSubmit={handleSubmit}
         onCancel={() => navigate(`/admin/branches/${id}`)}
         isLoading={isPending}

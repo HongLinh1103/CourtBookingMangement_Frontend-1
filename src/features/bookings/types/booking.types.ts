@@ -166,6 +166,7 @@ export interface MyBookingListItemDto {
   status: string;
   paymentMethod: string;
   totalAmount: number;
+  hasPublishedPlayerMatch: boolean;
 }
 
 

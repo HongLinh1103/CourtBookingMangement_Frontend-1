@@ -384,6 +384,7 @@ export const MyBookingPage = () => {
                   booking={booking}
                   onViewDetails={setSelectedBookingId}
                   onCreatePlayerMatch={
+                    !booking.hasPublishedPlayerMatch &&
                     normalizeBookingStatus(booking.status) === 'CONFIRMED' &&
                     isUpcoming(booking, nowTimestamp)
                       ? setBookingForMatch

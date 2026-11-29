@@ -453,7 +453,7 @@ export const BranchForm: React.FC<BranchFormProps> = ({
                     <SelectValue placeholder={t('form.placeholders.city')} />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-slate-200">
-                    {PRESET_CITIES.map((city) => (
+                    {[...new Set([...PRESET_CITIES, field.value].filter(Boolean))].map((city) => (
                       <SelectItem key={city} value={city}>
                         {city}
                       </SelectItem>
@@ -482,7 +482,7 @@ export const BranchForm: React.FC<BranchFormProps> = ({
                     <SelectValue placeholder={t('form.placeholders.district')} />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-slate-200">
-                    {availableDistricts.map((d) => (
+                    {[...new Set([...availableDistricts, field.value].filter(Boolean))].map((d) => (
                       <SelectItem key={d} value={d}>
                         {d}
                       </SelectItem>

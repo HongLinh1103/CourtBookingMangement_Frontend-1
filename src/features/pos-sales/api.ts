@@ -7,6 +7,8 @@ import type {
   InventoryBalance,
   InvoiceSnapshot,
   PagedResult,
+  PosTransferQr,
+  PosTransferStatus,
   Product,
   ProductCategory,
   ProductCategoryDetail,
@@ -36,10 +38,10 @@ const pagedOf = <T>(response: { data: SuccessEnvelope<T[]> }): PagedResult<T> =>
 });
 
 export const posSalesApi = {
-  async getBranchProducts(branchId: string, availableOnly = false) {
+  async getBranchProducts(branchId: string, availableOnly = false, includeCatalogProducts = false) {
     const response = await http.get<SuccessEnvelope<BranchProduct[]>>(
       `/branches/${branchId}/products`,
-      { params: availableOnly ? { isAvailableForSale: true } : undefined },
+      { params: { isAvailableForSale: availableOnly || undefined, includeCatalogProducts: includeCatalogProducts || undefined } },
     );
     return dataOf(response);
   },
@@ -173,9 +175,10 @@ export const posSalesApi = {
     return pagedOf(response);
   },
 
-  async getInventoryCategories(branchId: string) {
+  async getInventoryCategories(branchId: string, includeHistory = false) {
     const response = await http.get<SuccessEnvelope<Array<{ id: string; name: string }>>>(
       `/branches/${branchId}/inventory/categories`,
+      { params: { includeHistory } },
     );
     return dataOf(response);
   },
@@ -184,6 +187,9 @@ export const posSalesApi = {
     branchId: string,
     params: {
       productId?: string;
+      search?: string;
+      categoryId?: string;
+      month?: string;
       movementType?: string;
       includeDraftReceipts?: boolean;
       from?: string;
@@ -287,10 +293,10 @@ export const posSalesApi = {
     return dataOf(response);
   },
 
-  async getOrders(branchId: string) {
+  async getOrders(branchId: string, paymentMethodCode?: string) {
     const response = await http.get<SuccessEnvelope<SalesOrderListItem[]>>(
       `/branches/${branchId}/sales/orders`,
-      { params: { page: 1, pageSize: 50 } },
+      { params: { page: 1, pageSize: 50, paymentMethodCode } },
     );
     return pagedOf(response);
   },
@@ -309,6 +315,23 @@ export const posSalesApi = {
   async getOrder(branchId: string, orderId: string) {
     const response = await http.get<SuccessEnvelope<SalesOrder>>(
       `/branches/${branchId}/sales/orders/${orderId}`,
+    );
+    return dataOf(response);
+  },
+
+  async getTransferQr(branchId: string, input: CheckoutRequest, signal: AbortSignal) {
+    const response = await http.post<SuccessEnvelope<PosTransferQr>>(
+      `/branches/${branchId}/sales/transfer-qr`,
+      input,
+      { signal },
+    );
+    return dataOf(response);
+  },
+
+  async getTransferStatus(branchId: string, paymentCode: string, signal: AbortSignal) {
+    const response = await http.get<SuccessEnvelope<PosTransferStatus>>(
+      `/branches/${branchId}/sales/transfer-qr/${paymentCode}`,
+      { signal },
     );
     return dataOf(response);
   },

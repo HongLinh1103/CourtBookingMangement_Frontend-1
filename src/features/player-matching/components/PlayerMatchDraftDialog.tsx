@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { paths } from '@/app/router/paths';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,7 +27,9 @@ import {
   usePublishPlayerMatchDraft,
   useUpdatePlayerMatchDraft,
 } from '../hooks/usePlayerMatching';
+import { PLAYER_MATCH_GENDER_OPTIONS, PLAYER_MATCH_SKILL_LEVELS } from '../types/player-matching.types';
 import type {
+  PlayerMatchSkillLevel,
   PlayerMatchDraftRequest,
   PlayerMatchGameType,
   PlayerMatchGenderPolicy,
@@ -53,7 +57,7 @@ interface FormValues {
   requiredPlayerCount: number;
   genderPolicy: PlayerMatchGenderPolicy;
   requiredGender: PlayerMatchingGender | '';
-  participationFee: number;
+  participationFee: string;
 }
 
 type FormField = keyof FormValues;
@@ -63,6 +67,14 @@ type SubmitAction = 'save' | 'publish';
 const TIME_ZONE = 'Asia/Ho_Chi_Minh';
 const INPUT_CLASS =
   'border-line bg-surface text-content-primary focus-visible:outline-brand-600 min-h-11 w-full rounded-lg border px-3 text-sm focus-visible:outline-2';
+
+// Match classification uses the midpoint of the rating range on the server.
+const SKILL_RATING_RANGES: Record<PlayerMatchSkillLevel, [number, number]> = {
+  BEGINNER: [0, 399],
+  INTERMEDIATE: [400, 599],
+  ADVANCED: [600, 899],
+  PROFESSIONAL: [900, 1000],
+};
 
 const INITIAL_VALUES: FormValues = {
   bookingId: '',
@@ -78,7 +90,7 @@ const INITIAL_VALUES: FormValues = {
   requiredPlayerCount: 4,
   genderPolicy: 'ANY',
   requiredGender: '',
-  participationFee: 0,
+  participationFee: '',
 };
 
 const isBookingInFuture = (booking: MyBookingListItemDto): boolean => {
@@ -135,6 +147,7 @@ export const PlayerMatchDraftDialog = ({
   onOpenChange,
 }: PlayerMatchDraftDialogProps) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const getErrorMessage = useApiErrorMessage();
   const bookingsQuery = useMyBookings(open);
   const branchesQuery = useGetBranches(
@@ -186,7 +199,7 @@ export const PlayerMatchDraftDialog = ({
       requiredPlayerCount: draft.maxPlayers,
       genderPolicy: draft.genderPolicy === 'SPECIFIC' ? 'SPECIFIC' : 'ANY',
       requiredGender: draft.requiredGender ?? '',
-      participationFee: draft.feePerPlayer,
+      participationFee: draft.feePerPlayer === 0 ? '' : String(draft.feePerPlayer),
     });
     setFieldErrors({});
     setFormError('');
@@ -194,7 +207,10 @@ export const PlayerMatchDraftDialog = ({
   }, [draftQuery.data, matchId, open]);
 
   const isPending = createDraft.isPending || updateDraft.isPending || publishDraft.isPending;
-  const bookingItems = bookingsQuery.data ?? [];
+  const fetchedBookings = bookingsQuery.data ?? [];
+  const bookingItems = booking && !fetchedBookings.some((item) => item.bookingId === booking.bookingId)
+    ? [booking, ...fetchedBookings]
+    : fetchedBookings;
   const eligibleBookings = bookingItems.filter(isBookingInFuture);
   const selectedBooking = bookingItems.find((item) => item.bookingId === values.bookingId) ?? null;
   const canPublish = Boolean(
@@ -208,12 +224,13 @@ export const PlayerMatchDraftDialog = ({
   const dateId = `${idPrefix}-date`;
   const startId = `${idPrefix}-start`;
   const endId = `${idPrefix}-end`;
-  const gameTypeId = `${idPrefix}-game-type`;
-  const minimumRatingId = `${idPrefix}-minimum-rating`;
-  const maximumRatingId = `${idPrefix}-maximum-rating`;
+  const skillId = `${idPrefix}-skill`;
+  const midpoint = (values.minimumRating + values.maximumRating) / 2;
+  const selectedSkill = values.minimumRating === 0 && values.maximumRating === 1000
+    ? ''
+    : PLAYER_MATCH_SKILL_LEVELS.find((skill) => midpoint < SKILL_RATING_RANGES[skill][1] + 1) ?? 'PROFESSIONAL';
   const capacityId = `${idPrefix}-capacity`;
   const genderPolicyId = `${idPrefix}-gender-policy`;
-  const requiredGenderId = `${idPrefix}-required-gender`;
   const feeId = `${idPrefix}-fee`;
   const fieldIds: Record<FormField, string> = {
     bookingId,
@@ -223,12 +240,12 @@ export const PlayerMatchDraftDialog = ({
     matchDate: dateId,
     startTime: startId,
     endTime: endId,
-    gameType: gameTypeId,
-    minimumRating: minimumRatingId,
-    maximumRating: maximumRatingId,
+    gameType: titleId,
+    minimumRating: skillId,
+    maximumRating: skillId,
     requiredPlayerCount: capacityId,
     genderPolicy: genderPolicyId,
-    requiredGender: requiredGenderId,
+    requiredGender: genderPolicyId,
     participationFee: feeId,
   };
   const fieldErrorItems: Array<{ field: FormField; message: string }> = [];
@@ -329,7 +346,8 @@ export const PlayerMatchDraftDialog = ({
     if (values.genderPolicy === 'SPECIFIC' && !values.requiredGender) {
       nextErrors.requiredGender = t('playerMatch.drafts.validation.gender');
     }
-    if (!Number.isFinite(values.participationFee) || values.participationFee < 0) {
+    const participationFee = Number(values.participationFee);
+    if (!Number.isFinite(participationFee) || participationFee < 0) {
       nextErrors.participationFee = t('playerMatch.drafts.validation.fee');
     }
 
@@ -388,7 +406,7 @@ export const PlayerMatchDraftDialog = ({
         values.genderPolicy === 'SPECIFIC' && values.requiredGender
           ? values.requiredGender
           : null,
-      participationFee: values.participationFee,
+      participationFee,
     };
 
     try {
@@ -398,6 +416,9 @@ export const PlayerMatchDraftDialog = ({
       if (action === 'publish') {
         await publishDraft.mutateAsync(result.id);
         toast.success(t('playerMatch.drafts.publishSuccess'));
+        onOpenChange(false);
+        navigate(paths.myPlayerMatches);
+        return;
       } else {
         toast.success(t('playerMatch.drafts.saveSuccess'));
       }
@@ -604,31 +625,34 @@ export const PlayerMatchDraftDialog = ({
                 <label htmlFor={branchId} className="text-content-primary text-sm font-medium">
                   {t('playerMatch.drafts.branch')} <span aria-hidden="true">*</span>
                 </label>
-                <select
-                  id={branchId}
-                  value={values.branchId}
-                  disabled={Boolean(selectedBooking)}
-                  aria-required="true"
-                  onChange={(event) => updateField('branchId', event.target.value)}
-                  aria-invalid={Boolean(fieldErrors.branchId)}
-                  aria-describedby={fieldErrors.branchId ? `${branchId}-error` : undefined}
-                  className={INPUT_CLASS}
-                >
-                  <option value="">{t('playerMatch.drafts.selectBranch')}</option>
-                  {values.branchId &&
-                    !branchesQuery.branches.some((branch) => branch.id === values.branchId) && (
-                      <option value={values.branchId}>
-                        {draftQuery.data?.branchName ?? t('playerMatch.drafts.inactiveBranch')}
+                {selectedBooking ? (
+                  <input id={branchId} value={selectedBooking.branchName} readOnly className={INPUT_CLASS} />
+                ) : (
+                  <select
+                    id={branchId}
+                    value={values.branchId}
+                    aria-required="true"
+                    onChange={(event) => updateField('branchId', event.target.value)}
+                    aria-invalid={Boolean(fieldErrors.branchId)}
+                    aria-describedby={fieldErrors.branchId ? `${branchId}-error` : undefined}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="">{t('playerMatch.drafts.selectBranch')}</option>
+                    {values.branchId &&
+                      !branchesQuery.branches.some((branch) => branch.id === values.branchId) && (
+                        <option value={values.branchId}>
+                          {draftQuery.data?.branchName ?? t('playerMatch.drafts.inactiveBranch')}
+                        </option>
+                      )}
+                    {branchesQuery.branches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.branchName}
                       </option>
-                    )}
-                  {branchesQuery.branches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.branchName}
-                    </option>
-                  ))}
-                </select>
+                    ))}
+                  </select>
+                )}
                 {fieldError('branchId', branchId)}
-                {branchesQuery.isError && (
+                {!selectedBooking && branchesQuery.isError && (
                   <div role="alert" className="flex flex-wrap items-center gap-2">
                     <p className="text-danger text-xs">{t('playerMatch.drafts.errors.branches')}</p>
                     <Button
@@ -683,27 +707,6 @@ export const PlayerMatchDraftDialog = ({
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor={gameTypeId} className="text-content-primary text-sm font-medium">
-                  {t('playerMatch.drafts.gameType')} <span aria-hidden="true">*</span>
-                </label>
-                <select
-                  id={gameTypeId}
-                  value={values.gameType}
-                  aria-required="true"
-                  onChange={(event) =>
-                    updateField('gameType', event.target.value as PlayerMatchGameType)
-                  }
-                  aria-invalid={Boolean(fieldErrors.gameType)}
-                  aria-describedby={fieldErrors.gameType ? `${gameTypeId}-error` : undefined}
-                  className={INPUT_CLASS}
-                >
-                  <option value="SINGLES">{t('playerMatch.drafts.singles')}</option>
-                  <option value="DOUBLES">{t('playerMatch.drafts.doubles')}</option>
-                </select>
-                {fieldError('gameType', gameTypeId)}
-              </div>
-
-              <div className="space-y-1.5">
                 <label htmlFor={capacityId} className="text-content-primary text-sm font-medium">
                   {t('playerMatch.drafts.capacity')} <span aria-hidden="true">*</span>
                 </label>
@@ -728,110 +731,52 @@ export const PlayerMatchDraftDialog = ({
               </div>
 
               <div className="space-y-1.5">
-                <label
-                  htmlFor={minimumRatingId}
-                  className="text-content-primary text-sm font-medium"
-                >
-                  {t('playerMatch.drafts.minimumRating')} <span aria-hidden="true">*</span>
+                <label htmlFor={skillId} className="text-content-primary text-sm font-medium">
+                  {t('playerMatch.filters.skillLevel')}
                 </label>
-                <input
-                  id={minimumRatingId}
-                  type="number"
-                  min={0}
-                  max={1000}
-                  step={1}
-                  value={values.minimumRating}
-                  aria-required="true"
-                  onChange={(event) => updateField('minimumRating', Number(event.target.value))}
-                  aria-invalid={Boolean(fieldErrors.minimumRating)}
-                  aria-describedby={
-                    fieldErrors.minimumRating ? `${minimumRatingId}-error` : undefined
-                  }
-                  className={INPUT_CLASS}
-                />
-                {fieldError('minimumRating', minimumRatingId)}
+                <select id={skillId} value={selectedSkill} className={INPUT_CLASS}
+                  aria-invalid={Boolean(fieldErrors.minimumRating || fieldErrors.maximumRating)}
+                  onChange={(event) => {
+                    const chosen = PLAYER_MATCH_SKILL_LEVELS.find((skill) => skill === event.target.value);
+                    const [minimumRating, maximumRating] = chosen ? SKILL_RATING_RANGES[chosen] : [0, 1000];
+                    updateField('minimumRating', minimumRating);
+                    updateField('maximumRating', maximumRating);
+                  }}>
+                  <option value="">{t('playerMatch.filters.allSkillLevels')}</option>
+                  {PLAYER_MATCH_SKILL_LEVELS.map((skill) => (
+                    <option key={skill} value={skill}>{t(`playerMatch.skill.${skill.toLowerCase()}`)}</option>
+                  ))}
+                </select>
+                {fieldError('minimumRating', skillId) || fieldError('maximumRating', skillId)}
               </div>
 
               <div className="space-y-1.5">
-                <label
-                  htmlFor={maximumRatingId}
-                  className="text-content-primary text-sm font-medium"
-                >
-                  {t('playerMatch.drafts.maximumRating')} <span aria-hidden="true">*</span>
-                </label>
-                <input
-                  id={maximumRatingId}
-                  type="number"
-                  min={0}
-                  max={1000}
-                  step={1}
-                  value={values.maximumRating}
-                  aria-required="true"
-                  onChange={(event) => updateField('maximumRating', Number(event.target.value))}
-                  aria-invalid={Boolean(fieldErrors.maximumRating)}
-                  aria-describedby={
-                    fieldErrors.maximumRating ? `${maximumRatingId}-error` : undefined
-                  }
-                  className={INPUT_CLASS}
-                />
-                {fieldError('maximumRating', maximumRatingId)}
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor={genderPolicyId}
-                  className="text-content-primary text-sm font-medium"
-                >
+                <label htmlFor={genderPolicyId} className="text-content-primary text-sm font-medium">
                   {t('playerMatch.drafts.genderPolicy')} <span aria-hidden="true">*</span>
                 </label>
                 <select
                   id={genderPolicyId}
-                  value={values.genderPolicy}
+                  value={values.genderPolicy === 'ANY' ? 'BOTH' : values.requiredGender}
                   aria-required="true"
-                  onChange={(event) =>
-                    updateField('genderPolicy', event.target.value as PlayerMatchGenderPolicy)
-                  }
-                  aria-invalid={Boolean(fieldErrors.genderPolicy)}
-                  aria-describedby={
-                    fieldErrors.genderPolicy ? `${genderPolicyId}-error` : undefined
-                  }
+                  onChange={(event) => {
+                    const gender = PLAYER_MATCH_GENDER_OPTIONS.find((option) => option === event.target.value);
+                    if (!gender) return;
+                    updateField('genderPolicy', gender === 'BOTH' ? 'ANY' : 'SPECIFIC');
+                    updateField('requiredGender', gender === 'BOTH' ? '' : gender);
+                  }}
+                  aria-invalid={Boolean(fieldErrors.genderPolicy || fieldErrors.requiredGender)}
+                  aria-describedby={fieldErrors.genderPolicy || fieldErrors.requiredGender ? `${genderPolicyId}-error` : undefined}
                   className={INPUT_CLASS}
                 >
-                  <option value="ANY">{t('playerMatch.drafts.anyGender')}</option>
-                  <option value="SPECIFIC">{t('playerMatch.drafts.specificGender')}</option>
+                  {values.genderPolicy === 'SPECIFIC' && values.requiredGender === 'OTHER' && (
+                    <option value="OTHER" disabled>{t('playerMatch.drafts.otherGender')}</option>
+                  )}
+                  {PLAYER_MATCH_GENDER_OPTIONS.map((gender) => (
+                    <option key={gender} value={gender}>{t(`playerMatch.gender.${gender.toLowerCase()}`)}</option>
+                  ))}
                 </select>
-                {fieldError('genderPolicy', genderPolicyId)}
+                {fieldError('genderPolicy', genderPolicyId) || fieldError('requiredGender', genderPolicyId)}
               </div>
-
-              {values.genderPolicy === 'SPECIFIC' && (
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor={requiredGenderId}
-                    className="text-content-primary text-sm font-medium"
-                  >
-                    {t('playerMatch.drafts.requiredGender')} <span aria-hidden="true">*</span>
-                  </label>
-                  <select
-                    id={requiredGenderId}
-                    value={values.requiredGender}
-                    aria-required="true"
-                    onChange={(event) =>
-                      updateField('requiredGender', event.target.value as PlayerMatchingGender | '')
-                    }
-                    aria-invalid={Boolean(fieldErrors.requiredGender)}
-                    aria-describedby={
-                      fieldErrors.requiredGender ? `${requiredGenderId}-error` : undefined
-                    }
-                    className={INPUT_CLASS}
-                  >
-                    <option value="">{t('playerMatch.drafts.selectGender')}</option>
-                    <option value="MALE">{t('playerMatch.create.genders.male')}</option>
-                    <option value="FEMALE">{t('playerMatch.create.genders.female')}</option>
-                    <option value="OTHER">{t('playerMatch.drafts.otherGender')}</option>
-                  </select>
-                  {fieldError('requiredGender', requiredGenderId)}
-                </div>
-              )}
 
               <div className="space-y-1.5">
                 <label htmlFor={feeId} className="text-content-primary text-sm font-medium">
@@ -844,7 +789,9 @@ export const PlayerMatchDraftDialog = ({
                   step="any"
                   value={values.participationFee}
                   aria-required="true"
-                  onChange={(event) => updateField('participationFee', Number(event.target.value))}
+                  placeholder="0"
+                  inputMode="decimal"
+                  onChange={(event) => updateField('participationFee', event.target.value.replace(/^0+(?=\d)/, ''))}
                   aria-invalid={Boolean(fieldErrors.participationFee)}
                   aria-describedby={fieldErrors.participationFee ? `${feeId}-error` : undefined}
                   className={INPUT_CLASS}

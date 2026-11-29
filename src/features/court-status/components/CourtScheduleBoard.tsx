@@ -16,7 +16,7 @@ import { CourtStatusCourtNameCell } from '../shared/components/CourtStatusCourtN
 import { CourtStatusBookingFrame } from '../shared/components/CourtStatusBookingFrame';
 import { CUSTOMER_COURT_STATUS } from '@/features/customer-court-status/types/customer-status';
 import { useSchedulerDimensions } from '@/features/customer-court-status/hooks/useSchedulerDimensions';
-import { getStatusConfig } from '@/features/court-status-board/constants/booking-status';
+import { STATUS_COLORS } from '@/features/court-status-board/constants/colors';
 import { BookingContextMenu } from '@/features/court-status-board/components/BookingContextMenu';
 import { BookingTooltip } from '@/features/court-status-board/components/BookingTooltip';
 import type { BookingItem } from '@/features/court-status-board/types/booking';
@@ -380,7 +380,14 @@ export const CourtScheduleBoard: React.FC<CourtScheduleBoardProps> = memo(
                           const status = realtime === 'HELD_BY_OTHER'
                             ? CUSTOMER_COURT_STATUS.HELD
                             : CUSTOMER_COURT_STATUS.SELECTED;
-                          const label = realtime === 'RELEASING' ? 'Đang bỏ chọn...' : status.name;
+                          const isHeldByOther = realtime === 'HELD_BY_OTHER';
+                          const backgroundColor = hasManagementActions && !isHeldByOther
+                            ? STATUS_COLORS.RECURRING_BOOKING
+                            : status.color;
+                          const heldLabel = hasManagementActions && isHeldByOther
+                            ? t('courtStatus.statuses.held')
+                            : status.name;
+                          const label = realtime === 'RELEASING' ? 'Đang bỏ chọn...' : heldLabel;
                           return (
                             <button
                               key={hour}
@@ -390,7 +397,7 @@ export const CourtScheduleBoard: React.FC<CourtScheduleBoardProps> = memo(
                               aria-disabled={!owned || !selectionReady}
                               aria-selected={owned}
                               aria-label={`${court.name} ${hour}: ${label}`}
-                              style={{ width: hourWidth, backgroundColor: status.color, color: status.textColor }}
+                              style={{ width: hourWidth, backgroundColor, color: status.textColor }}
                               onClick={() => onToggleSlot(court, hour)}
                               className={cn(
                                 'flex h-full shrink-0 items-center justify-center gap-1 border-r px-1 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500',
@@ -458,9 +465,9 @@ export const CourtScheduleBoard: React.FC<CourtScheduleBoardProps> = memo(
                               checkedOut: b.checkedOut,
                             };
 
-                            const statusCfg = getStatusConfig(b.bookingType);
-                            const bookingColor = b.color || statusCfg.color;
-                            const bookingTextColor = b.color ? '#ffffff' : statusCfg.textColor;
+                            const isHeld = b.bookingStatus?.toUpperCase() === 'PENDING_PAYMENT';
+                            const bookingColor = isHeld ? CUSTOMER_COURT_STATUS.HELD.color : STATUS_COLORS.DAILY_BOOKING;
+                            const bookingTextColor = isHeld ? CUSTOMER_COURT_STATUS.HELD.textColor : '#143d29';
 
                             // Read unpaid status from paymentStatus for Staff View
                             const normalizedPayment = String(b.paymentStatus || '').toLowerCase();
