@@ -105,7 +105,7 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({
               type="text"
               disabled={disabled}
               {...register('name')}
-              placeholder="VD: ALOBO Arena Badminton - Chi nhánh Quận 7"
+              placeholder="VD: LN BADMINTION Arena Badminton - Chi nhánh Quận 7"
               className={cn(
                 'w-full h-11 px-3.5 rounded-xl border bg-white text-sm font-semibold text-slate-800 transition-all outline-none',
                 'focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20',

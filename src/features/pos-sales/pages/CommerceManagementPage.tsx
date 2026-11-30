@@ -933,28 +933,23 @@ const InvoicePage = ({ branchId }: { branchId: string }) => {
   const canPrint = useCan(P.SALES_INVOICE_PRINT);
   const { invoiceId = '' } = useParams();
   const invoiceQuery = useQuery({ queryKey: queryKeys.invoice(branchId, invoiceId), queryFn: () => posSalesApi.getInvoice(branchId, invoiceId), enabled: Boolean(invoiceId) });
-  const [pdfPreview, setPdfPreview] = useState<{ key: string; url: string } | null>(null);
-  const [pdfError, setPdfError] = useState('');
-  const [isPdfLoading, setIsPdfLoading] = useState(false);
-  const invoiceKey = `${branchId}:${invoiceId}`;
-  const pdfUrl = pdfPreview?.key === invoiceKey ? pdfPreview.url : '';
-  const loadPreview = async () => {
-    setIsPdfLoading(true);
-    setPdfError('');
-    try {
-      const blob = await posSalesApi.getInvoicePdf(branchId, invoiceId);
-      setPdfPreview({ key: invoiceKey, url: URL.createObjectURL(blob) });
-    } catch (error) {
-      setPdfError(errorMessage(error));
-    } finally {
-      setIsPdfLoading(false);
-    }
-  };
-  useEffect(() => () => { if (pdfPreview?.url) URL.revokeObjectURL(pdfPreview.url); }, [pdfPreview]);
+  const pdfQuery = useQuery({
+    queryKey: [...queryKeys.invoice(branchId, invoiceId), 'pdf'],
+    queryFn: () => posSalesApi.getInvoicePdf(branchId, invoiceId),
+    enabled: Boolean(invoiceQuery.data),
+  });
+  const [pdfPreview, setPdfPreview] = useState<{ blob: Blob; url: string } | null>(null);
+  const pdfUrl = pdfPreview?.blob === pdfQuery.data ? pdfPreview?.url : undefined;
+  useEffect(() => {
+    if (!pdfQuery.data) return;
+    const url = URL.createObjectURL(pdfQuery.data);
+    setPdfPreview({ blob: pdfQuery.data, url });
+    return () => URL.revokeObjectURL(url);
+  }, [pdfQuery.data]);
   const download = async () => {
     try {
       const blob = await posSalesApi.getInvoicePdf(branchId, invoiceId, true);
-        const objectUrl = URL.createObjectURL(blob);
+      const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
       link.download = `invoice-${invoiceId}.pdf`;
@@ -964,8 +959,9 @@ const InvoicePage = ({ branchId }: { branchId: string }) => {
   };
   const print = () => {
     if (!pdfUrl) return;
-    const printWindow = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
-    if (!printWindow) toast.error('Không thể mở hóa đơn', 'Vui lòng cho phép cửa sổ bật lên để in.');
+    const printWindow = window.open(pdfUrl, '_blank');
+    if (printWindow) printWindow.opener = null;
+    else toast.error('Không thể mở hóa đơn', 'Vui lòng cho phép cửa sổ bật lên để in.');
   };
   if (invoiceQuery.isLoading) return <Card><CardBody><p role="status" className="py-8 text-center">Đang tải hóa đơn...</p></CardBody></Card>;
   if (invoiceQuery.isError) return <ErrorPanel error={invoiceQuery.error} retry={() => void invoiceQuery.refetch()} />;
@@ -973,9 +969,10 @@ const InvoicePage = ({ branchId }: { branchId: string }) => {
   if (!invoice) return <EmptyPanel>Không tìm thấy hóa đơn.</EmptyPanel>;
   return <Card><CardBody className="space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><Link to={orderBranchPath(paths.posOrders, branchId)} className="inline-flex items-center gap-1 text-sm font-bold text-emerald-700"><ArrowLeft className="size-4" />Đơn bán hàng</Link><h2 className="mt-3 text-xl font-black text-slate-900">Hóa đơn {invoice.invoiceNumber}</h2><p className="text-sm text-slate-500">Bản chụp hóa đơn bất biến · {new Date(invoice.issuedAt).toLocaleString('vi-VN')}</p></div>
-      <div className="flex flex-wrap gap-2">{canPrint && <><Button variant="outline" onClick={() => void loadPreview()} disabled={isPdfLoading}>{isPdfLoading ? 'Đang tải...' : 'Xem trước'}</Button><Button variant="outline" onClick={() => void download()}>Tải PDF</Button><Button onClick={print} disabled={!pdfUrl}>In / in lại</Button></>}</div>
+      <div className="flex flex-wrap gap-2">{canPrint && <><Button variant="outline" onClick={() => void download()}>Tải PDF</Button><Button onClick={print} disabled={!pdfUrl}>In / in lại</Button></>}</div>
     </div>
-    {pdfError && <ErrorPanel error={new Error(pdfError)} retry={() => void loadPreview()} />}
+    {pdfQuery.isLoading && <p role="status" className="py-8 text-center">Đang tải bản xem hóa đơn...</p>}
+    {pdfQuery.isError && <ErrorPanel error={pdfQuery.error} retry={() => void pdfQuery.refetch()} />}
     {pdfUrl && <iframe title={`Xem trước hóa đơn ${invoice.invoiceNumber}`} src={pdfUrl} className="h-[70vh] w-full rounded-xl border border-slate-200" />}
     <div className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2"><p><b>Chi nhánh:</b> {invoice.branchName}</p><p><b>Thu ngân:</b> {invoice.cashierName}</p><p><b>Khách hàng:</b> {invoice.customerName ?? 'Khách lẻ'}</p><p><b>Thanh toán:</b> {invoice.paymentStatus} · {invoice.paymentMethodCode}</p>{invoice.branchAddress && <p><b>Địa chỉ:</b> {invoice.branchAddress}</p>}{invoice.branchPhone && <p><b>Điện thoại:</b> {invoice.branchPhone}</p>}</div>
     <Table><thead><tr><TableHead>Sản phẩm</TableHead><TableHead>Số lượng</TableHead><TableHead>Đơn giá</TableHead><TableHead>Thành tiền</TableHead></tr></thead><tbody>{invoice.items.map((item, index) => <tr key={`${item.sku}-${index}`}><TableCell>{item.sku}<br />{item.productName}</TableCell><TableCell>{item.quantity} {item.unit}</TableCell><TableCell>{amount(item.unitPrice)}</TableCell><TableCell>{amount(item.lineTotal)}</TableCell></tr>)}</tbody></Table>

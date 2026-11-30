@@ -412,29 +412,31 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
     invoiceId: string,
     action: 'preview' | 'download' | 'print' = 'preview',
   ) => {
-    const download = action === 'download';
-    const popup = action === 'preview' || action === 'print' ? window.open('about:blank', '_blank') : null;
+    const popup = action === 'print' ? window.open('about:blank', '_blank') : null;
     if (popup) popup.opener = null;
     try {
-      const blob = await posSalesApi.getInvoicePdf(completedOrderBranchId ?? branchId, invoiceId, download);
+      if (action === 'print' && !popup) {
+        throw new Error('Trình duyệt đã chặn cửa sổ hóa đơn. Hãy cho phép cửa sổ bật lên rồi thử lại.');
+      }
+      const blob = await posSalesApi.getInvoicePdf(
+        completedOrderBranchId ?? branchId, invoiceId, action !== 'preview',
+      );
       const url = URL.createObjectURL(blob);
-      if (download) {
+      if (action === 'preview') {
+        setInvoicePreviewUrl(url);
+        return;
+      }
+
+      if (popup) {
+        popup.onload = () => popup.print();
+        popup.location.href = url;
+      } else {
         const anchor = document.createElement('a');
         anchor.href = url;
         anchor.download = `invoice-${invoiceId}.pdf`;
         anchor.click();
-      } else if (popup) {
-        if (action === 'print') {
-          popup.onload = () => popup.print();
-        }
-        popup.location.href = url;
-        if (action === 'preview') {
-          setInvoicePreviewUrl(url);
-        }
-      } else {
-        throw new Error('Trình duyệt đã chặn cửa sổ hóa đơn. Hãy cho phép cửa sổ bật lên rồi thử lại.');
       }
-      if (action !== 'preview') window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (error) {
       popup?.close();
       notifyError(error);

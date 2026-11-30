@@ -156,10 +156,10 @@ export const HomePage: React.FC = () => {
           <div className="mx-auto mb-10 max-w-2xl space-y-2 text-center">
             <div className="bg-brand-50 text-brand-700 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
               <Sparkles className="size-3.5" />
-              <span>Tiêu chuẩn dịch vụ CourtNow</span>
+              <span>Tiêu chuẩn dịch vụ LN BADMINTION</span>
             </div>
             <h3 className="text-content-primary text-xl font-black sm:text-2xl">
-              Tại sao nên đặt sân cầu lông trên CourtNow?
+              Tại sao nên đặt sân cầu lông trên LN BADMINTION?
             </h3>
             <p className="text-content-secondary text-xs sm:text-sm">
               Nền tảng quản lý và kết nối sân thể thao hàng đầu, tối ưu hóa trải nghiệm cho người
@@ -216,11 +216,9 @@ export const HomePage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="text-content-secondary flex flex-col items-center justify-between gap-4 text-xs sm:flex-row">
             <div className="flex items-center gap-2">
-              <div className="bg-brand-600 grid size-6 place-items-center rounded-lg text-[10px] font-black text-white">
-                CN
-              </div>
+              <img src="/ln-badmintion.svg" alt="" className="size-6" />
               <span className="text-content-primary font-bold">
-                CourtNow Badminton Booking System
+                LN BADMINTION
               </span>
               <span>© 2026. All rights reserved.</span>
             </div>

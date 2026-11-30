@@ -12,7 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[ALO Booking] render error', error, info.componentStack);
+    console.error('[LN BADMINTION] render error', error, info.componentStack);
   }
 
   render() {

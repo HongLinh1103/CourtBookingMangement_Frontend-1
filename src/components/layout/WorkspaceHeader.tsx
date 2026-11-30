@@ -33,10 +33,8 @@ export const WorkspaceHeader = ({ isManagementWorkspace = true }: { isManagement
               <Menu aria-hidden className="size-6" strokeWidth={2.5} />
             </button>
             <div className="flex h-10 items-center gap-2 rounded-full bg-white px-2 pr-4 shadow-[var(--shadow-card)]">
-              <div className="grid size-8 place-items-center rounded-full bg-[#dcfce7]">
-                <span className="text-brand-600 text-[10px] font-black">CN</span>
-              </div>
-              <span className="text-brand-900 text-sm font-black tracking-tight">CourtNow</span>
+              <img src="/ln-badmintion.svg" alt="" className="size-8 shrink-0" />
+              <span className="text-brand-900 text-sm font-black tracking-tight">LN BADMINTION</span>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">

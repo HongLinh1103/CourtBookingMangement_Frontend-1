@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { env } from '@/lib/env';
 
-/** Gold-cornered promo pointing court owners and staff to the ALOBO app. */
+/** Gold-cornered promo pointing court owners and staff to the LN BADMINTION app. */
 export const OwnerAppBanner = () => {
   const { t } = useTranslation();
   return (

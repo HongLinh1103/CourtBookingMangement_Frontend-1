@@ -340,7 +340,7 @@
       "balancedSkill": "Cân bằng trình độ",
       "filtersLabel": "Bộ lọc trận đấu",
       "listLabel": "Danh sách trận đấu",
-      "footer": "© 2026 ALOBO Badminton Booking & Player Matching System. All rights reserved.",
+      "footer": "© 2026 LN BADMINTION. All rights reserved.",
       "resultCount": "{{count}} trận đấu",
       "loading": "Đang tải danh sách trận đấu",
       "updating": "Đang cập nhật",
@@ -793,7 +793,7 @@
     "missingPhone": "Tài khoản chưa có số điện thoại hợp lệ. Vui lòng nhập số điện thoại để tiếp tục đặt sân.",
     "profilePage": {
       "title": "Hồ sơ của tôi",
-      "description": "Quản lý thông tin cá nhân được liên kết với tài khoản CourtNow của bạn.",
+      "description": "Quản lý thông tin cá nhân được liên kết với tài khoản LN BADMINTION của bạn.",
       "sectionTitle": "Thông tin cá nhân",
       "sectionDescription": "Email và số điện thoại chỉ có thể xem vì được dùng để xác định tài khoản.",
       "displayName": "Tên hiển thị",
@@ -1282,7 +1282,7 @@
       "noAccount": "Bạn chưa có tài khoản?",
       "registerLink": "Đăng ký",
       "google": "Đăng nhập với Google",
-      "ownerBanner": "Nếu bạn là CHỦ SÂN hoặc NHÂN VIÊN, Bấm vào đây để tải ứng dụng ALOBO - Quản lý sân thể thao!"
+      "ownerBanner": "Nếu bạn là CHỦ SÂN hoặc NHÂN VIÊN, Bấm vào đây để tải ứng dụng LN BADMINTION - Quản lý sân thể thao!"
     },
     "register": {
       "title": "Đăng ký",
@@ -1307,7 +1307,7 @@
       "phoneRequired": "Nhập số điện thoại để tiếp tục",
       "phoneInvalid": "Số điện thoại gồm 9–10 chữ số",
       "emailRequired": "Nhập email để tiếp tục",
-      "emailInvalid": "Email chưa đúng định dạng, ví dụ ten@alobo.vn",
+      "emailInvalid": "Email chưa đúng định dạng, ví dụ ten@example.com",
       "fullNameRequired": "Nhập họ và tên để tiếp tục",
       "fullNameShort": "Họ và tên cần ít nhất 2 ký tự",
       "passwordRequired": "Nhập mật khẩu để tiếp tục",

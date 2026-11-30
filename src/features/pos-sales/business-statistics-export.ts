@@ -1,37 +1,66 @@
 type Cell = string | number | null;
 export type ReportRows = Cell[][];
 
-const xmlEscape = (value: Cell) => String(value ?? '').replace(/[<>&]/g, (char) => {
-  switch (char) {
-    case '<': return '&lt;';
-    case '>': return '&gt;';
-    default: return '&amp;';
-  }
-});
-
 const csvCell = (value: Cell) => {
   const text = typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(value) ? `'${value}` : String(value ?? '');
   return `"${text.replaceAll('"', '""')}"`;
 };
 
-export const downloadStatistics = (reports: Record<string, ReportRows>, format: 'excel' | 'csv', filename: string) => {
-  const excel = format === 'excel';
-  const content = excel
-    ? `<?xml version="1.0" encoding="utf-8"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
-${Object.entries(reports).map(([name, rows]) => `<Worksheet ss:Name="${name}"><Table>
-${rows.map((row) => `<Row>${row.map((cell) => `<Cell><Data ss:Type="${typeof cell === 'number' ? 'Number' : 'String'}">${xmlEscape(cell)}</Data></Cell>`).join('')}</Row>`).join('')}
-</Table></Worksheet>`).join('')}
-</Workbook>`
-    : '\uFEFF' + Object.entries(reports).map(([name, rows]) =>
-        [[name], ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n'),
-      ).join('\r\n\r\n');
-  const blob = new Blob([content], { type: excel ? 'application/vnd.ms-excel' : 'text/csv;charset=utf-8' });
+const download = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${filename}.${excel ? 'xml' : 'csv'}`;
+  link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+type ExcelReport = { rows: ReportRows; columnWidths: number[] };
+
+export const downloadStatisticsExcel = async (
+  reports: Record<string, ExcelReport>,
+  filename: string,
+  heading: { title: string; branch: string; from: string; to: string },
+) => {
+  const { default: ExcelJS } = await import('exceljs');
+  const workbook = new ExcelJS.Workbook();
+  const border = { style: 'thin', color: { argb: 'FFB0B9B5' } } as const;
+
+  for (const [name, { rows, columnWidths }] of Object.entries(reports)) {
+    const sheet = workbook.addWorksheet(name);
+    sheet.columns = columnWidths.map((width) => ({ width }));
+
+    const title = sheet.addRow([heading.title]);
+    sheet.mergeCells(title.number, 1, title.number, columnWidths.length);
+    title.getCell(1).font = { bold: true, size: 14 };
+    title.getCell(1).alignment = { vertical: 'middle' };
+    title.height = 24;
+
+    const branch = sheet.addRow(['Tên chi nhánh', heading.branch]);
+    sheet.mergeCells(branch.number, 2, branch.number, columnWidths.length);
+    branch.getCell(1).font = branch.getCell(2).font = { bold: true };
+    branch.getCell(2).alignment = { shrinkToFit: true };
+    sheet.addRow(['Từ ngày', heading.from, 'Đến ngày', heading.to]);
+    sheet.addRow([]);
+
+    for (const [index, values] of rows.entries()) {
+      const row = sheet.addRow(values);
+      columnWidths.forEach((_, column) => {
+        const cell = row.getCell(column + 1);
+        cell.alignment = { vertical: 'middle', wrapText: true };
+        cell.border = { top: border, right: border, bottom: border, left: border };
+        if (index === 0) cell.font = { bold: true };
+      });
+    }
+  }
+  const content = await workbook.xlsx.writeBuffer();
+  const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  download(new Blob([content], { type }), `${filename}.xlsx`);
+};
+
+export const downloadStatisticsCsv = (reports: Record<string, ReportRows>, filename: string) => {
+  const content = '\uFEFF' + Object.entries(reports).map(([name, rows]) =>
+    [[name], ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n'),
+  ).join('\r\n\r\n');
+  download(new Blob([content], { type: 'text/csv;charset=utf-8' }), `${filename}.csv`);
 };

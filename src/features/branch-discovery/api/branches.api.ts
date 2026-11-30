@@ -17,7 +17,7 @@ export const SEED_BRANCHES: BadmintonBranch[] = [
   {
     id: 'branch-001',
     slug: 'alobo-arena-quan-1',
-    name: 'ALOBO Arena Badminton Club - Quận 1',
+    name: 'LN BADMINTION Arena Badminton Club - Quận 1',
     tagline: 'Cụm sân cầu lông tiêu chuẩn BWF 5 sao ngay trung tâm Sài Gòn',
     address: '123 Huỳnh Thúc Kháng, Phường Bến Nghé',
     ward: 'Bến Nghé',
@@ -56,7 +56,7 @@ export const SEED_BRANCHES: BadmintonBranch[] = [
     isFeatured: true,
     isPromoted: true,
     description:
-      'ALOBO Arena Quận 1 tự hào là cụm sân cầu lông chất lượng hàng đầu thành phố với 12 sân trải thảm Yonex BWF cao cấp. Hệ thống điều hòa làm mát liên tục duy trì nhiệt độ 24°C, trần cao 11 mét thoáng đãng và hệ thống đèn LED gián tiếp chống lóa tối đa.',
+      'LN BADMINTION Arena Quận 1 tự hào là cụm sân cầu lông chất lượng hàng đầu thành phố với 12 sân trải thảm Yonex BWF cao cấp. Hệ thống điều hòa làm mát liên tục duy trì nhiệt độ 24°C, trần cao 11 mét thoáng đãng và hệ thống đèn LED gián tiếp chống lóa tối đa.',
     rules: [
       'Bắt buộc mang giày đế cao su non chuyên dụng sân cầu lông (non-marking).',
       'Không mang đồ ăn và nước có màu vào trong khu vực thảm thi đấu.',
@@ -461,7 +461,7 @@ export const normalizeBranch = (
         : String(raw.name ?? 'club')
           .toLowerCase()
           .replace(/\s+/g, '-'),
-    name: typeof raw.name === 'string' ? raw.name : 'Câu lạc bộ cầu lông ALOBO',
+    name: typeof raw.name === 'string' ? raw.name : 'Câu lạc bộ cầu lông LN BADMINTION',
     tagline:
       typeof raw.tagline === 'string'
         ? raw.tagline

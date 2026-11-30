@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/lib/toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StatisticsMetrics, StatisticsPanel, StatisticsTable } from './BusinessStatisticsLayout';
 import { ExpensePanel } from './BusinessExpensePanel';
@@ -10,7 +11,7 @@ import {
   statisticsApi, sum, summarizeFinance, type BusinessStatistics, type DateRange, type StatisticsBranch,
 } from '../business-statistics';
 import { formatSalesPaymentMethod, salesPaymentMethods } from '../sales-payment-methods';
-import { downloadStatistics } from '../business-statistics-export';
+import { downloadStatisticsCsv, downloadStatisticsExcel } from '../business-statistics-export';
 import type { StatisticsTab } from '../pages/BusinessStatisticsPage';
 
 const hours = (value: number) => formatNumber(value) + ' giờ';
@@ -163,27 +164,42 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
     .filter((row) => row.usage !== null)
     .sort((first, second) => (second.usage ?? 0) - (first.usage ?? 0)).slice(0, 5);
 
-  const exportReport = (format: 'excel' | 'csv') => downloadStatistics({
+  const bookingReport = [['Ngày sử dụng sân', 'Tổng lượt đặt', 'Tổng giờ đặt', 'Doanh thu'],
+    ...bookingRows.map((row) => [row.date, row.bookingCount, row.bookedHours, row.bookingRevenue])];
+  const salesReport = [['Ngày', 'Danh mục', 'Sản phẩm', 'Đơn vị', 'Số lượng', 'Doanh thu'],
+    ...[...dailyProducts.values()].map((row) => [row.date, row.category, row.productName, row.unit, row.quantity, row.revenue])];
+  const expenseReport = [['Ngày', 'Loại chi phí', 'Nội dung', 'Số tiền', 'Chi nhánh', 'Ghi chú'],
+    ...data.expenses.map((row) => [row.date, expenseCategories[row.category], row.title, row.amount,
+      branchNames.get(row.branchId) ?? '', row.notes])];
+
+  const exportExcel = () => {
+    const filename = 'Thong-ke-kinh-doanh-' + scopeLabel.replace(/[<>:"/\\|?*]/g, '-');
+    void downloadStatisticsExcel({
+      'Đặt sân': { rows: bookingReport, columnWidths: [22, 18, 18, 22] },
+      'Bán hàng': { rows: salesReport, columnWidths: [17, 25, 42, 16, 14, 20] },
+      'Chi phí': { rows: expenseReport, columnWidths: [17, 25, 44, 20, 28, 44] },
+    }, filename, { title: 'THỐNG KÊ KINH DOANH', branch: scopeLabel, ...range }).catch(() => {
+      toast.error('Không thể xuất file Excel', 'Vui lòng thử lại.');
+    });
+  };
+
+  const exportCsv = () => downloadStatisticsCsv({
     'Tổng hợp theo kỳ': [['Phạm vi', 'Từ ngày', 'Đến ngày', ...financeColumns],
       [scopeLabel, range.from, range.to, ...financeValues(finance)]],
     'Doanh thu theo ngày': [['Ngày', 'Đặt sân', 'Bán hàng', 'Tổng doanh thu'],
       ...daily.map((row) => [row.date, row.bookingRevenue, row.salesRevenue, row.total])],
-    'Đặt sân theo ngày': [['Ngày sử dụng sân', 'Tổng lượt đặt', 'Tổng giờ đặt', 'Doanh thu'],
-      ...daily.filter((row) => row.bookingCount > 0).map((row) => [row.date, row.bookingCount, row.bookedHours, row.bookingRevenue])],
-    'Sản phẩm theo ngày': [['Ngày', 'Danh mục', 'Sản phẩm', 'Đơn vị', 'Số lượng', 'Doanh thu'],
-      ...[...dailyProducts.values()].map((row) => [row.date, row.category, row.productName, row.unit, row.quantity, row.revenue])],
-    'Chi phí vận hành': [['Ngày', 'Loại chi phí', 'Nội dung', 'Số tiền', 'Chi nhánh', 'Ghi chú'],
-      ...data.expenses.map((row) => [row.date, expenseCategories[row.category], row.title, row.amount,
-        branchNames.get(row.branchId) ?? '', row.notes])],
+    'Đặt sân theo ngày': bookingReport,
+    'Sản phẩm theo ngày': salesReport,
+    'Chi phí vận hành': expenseReport,
     ...(compareBranches ? { 'So sánh chi nhánh': [['Chi nhánh', ...financeColumns],
       ...comparison.map(({ branch, totals }) => [branch.name, ...financeValues(totals)])] } : {}),
-  }, format, 'thong-ke-kinh-doanh-' + range.from + '-' + range.to);
+  }, 'thong-ke-kinh-doanh-' + range.from + '-' + range.to);
 
   return (
     <div className="space-y-4">
-      {(tab === 'overview' || tab === 'revenue') && <div className="flex flex-wrap justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={() => exportReport('excel')}>Xuất Excel</Button>
-        <Button size="sm" variant="outline" onClick={() => exportReport('csv')}>Xuất CSV</Button>
+      {(tab === 'overview' || tab === 'bookings' || tab === 'revenue') && <div className="flex flex-wrap justify-end gap-2">
+        <Button size="sm" variant="outline" onClick={exportExcel}>Xuất Excel</Button>
+        {tab !== 'bookings' && <Button size="sm" variant="outline" onClick={exportCsv}>Xuất CSV</Button>}
       </div>}
 
       {tab === 'overview' && <>
@@ -308,7 +324,7 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
           financeColumns[index] === 'Giá vốn' ? [] : [[financeColumns[index], value]])} />
         <StatisticsPanel title="Doanh thu theo ngày">
           <StatisticsTable columns={['Ngày', 'Doanh thu đặt sân', 'Doanh thu bán hàng', 'Tổng doanh thu']}
-            rows={daily.map((row) => ({ key: row.date, cells: [formatDate(row.date), money(row.bookingRevenue), money(row.salesRevenue), money(row.total)] }))} />
+            rows={[...daily].reverse().map((row) => ({ key: row.date, cells: [formatDate(row.date), money(row.bookingRevenue), money(row.salesRevenue), money(row.total)] }))} />
         </StatisticsPanel>
         <StatisticsPanel title="Tổng hợp tài chính theo kỳ">
           <StatisticsTable columns={['Chỉ tiêu', 'Giá trị']} rows={financeCells(finance).map((value, index) => ({

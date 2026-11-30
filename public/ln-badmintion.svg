@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 870" role="img" aria-label="LN BADMINTION">
+  <defs>
+    <linearGradient id="green" x2=".85" y2="1"><stop stop-color="#95d100"/><stop offset="1" stop-color="#218309"/></linearGradient>
+    <linearGradient id="cyan" x2=".3" y2="1"><stop stop-color="#0db7ed"/><stop offset="1" stop-color="#0661cd"/></linearGradient>
+    <linearGradient id="blue" x2=".3" y2="1"><stop stop-color="#009ada"/><stop offset="1" stop-color="#064596"/></linearGradient>
+    <linearGradient id="purple" x2=".3" y2="1"><stop stop-color="#9225a7"/><stop offset="1" stop-color="#360864"/></linearGradient>
+    <linearGradient id="orange"><stop stop-color="#ff4706"/><stop offset="1" stop-color="#ffbe15"/></linearGradient>
+    <linearGradient id="red"><stop stop-color="#ac0009"/><stop offset="1" stop-color="#f91a26"/></linearGradient>
+  </defs>
+  <g transform="translate(30 20)">
+    <path fill="url(#green)" d="M125 575C210 455 116 312 306 76C347 235 326 412 125 575Z"/>
+    <path fill="url(#cyan)" d="M163 615C299 455 281 145 481 20C531 251 343 418 163 615Z"/>
+    <path fill="url(#blue)" d="M160 615C339 411 445 305 525 161C562 419 439 445 160 615Z"/>
+    <path fill="url(#purple)" d="M437 454C524 388 525 329 530 275C615 202 728 176 795 188C738 380 637 475 437 454Z"/>
+    <path fill="url(#orange)" d="M185 649C423 409 614 377 802 509C577 658 500 559 363 590C289 600 238 621 185 649Z"/>
+    <path fill="url(#red)" d="M209 687C313 578 580 533 704 672C502 770 429 613 209 687Z"/>
+    <path fill="#fff" opacity=".32" d="M194 502C260 412 285 288 295 175C295 313 255 425 194 502ZM389 552C510 498 643 477 764 498C638 491 502 527 389 552ZM490 443C586 384 666 315 724 242C659 300 574 369 490 443ZM430 632C522 613 568 625 637 651C555 631 501 627 430 632Z"/>
+    <path fill="#202124" d="M65 597C10 648-6 707 34 751C72 793 119 774 167 741C139 690 102 635 65 597ZM82 582L97 574Q105 570 112 578C150 615 177 659 201 703Q206 714 195 722L184 730C155 674 118 618 82 582ZM118 816C172 747 298 701 406 706C295 722 208 754 118 816Z"/>
+  </g>
+</svg>

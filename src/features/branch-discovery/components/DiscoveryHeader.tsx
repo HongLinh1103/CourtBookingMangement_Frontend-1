@@ -36,32 +36,13 @@ export const DiscoveryHeader = ({ wide = false }: { wide?: boolean }) => {
         <Link
           to={paths.root}
           className="group flex items-center gap-2.5 rounded-lg py-1 transition-opacity hover:opacity-90 focus-visible:outline-3 focus-visible:outline-[var(--color-focus)]"
-          aria-label="ALOBO Badminton - Trang chủ"
+          aria-label="LN BADMINTION - Trang chủ"
         >
-          <div className="bg-brand-600 flex size-10 items-center justify-center rounded-xl text-white shadow-sm transition-transform group-hover:scale-105">
-            <svg
-              className="size-6"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="5" r="3" />
-              <path d="m10 8 4 13" />
-              <path d="m14 8-4 13" />
-              <path d="M4 14h16" />
-            </svg>
-          </div>
+          <img src="/ln-badmintion.svg" alt="" className="size-9 shrink-0 sm:size-10" />
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5">
-              <span className="text-content-primary text-xl font-extrabold tracking-tight">
-                CourtNow
-              </span>
-              <span className="bg-brand-50 text-brand-600 hidden rounded px-1.5 sm:inline-block py-0.5 text-[10px] font-bold uppercase">
-                Badminton
+              <span className="text-content-primary text-sm font-extrabold sm:text-xl tracking-tight">
+                LN BADMINTION
               </span>
             </div>
             <span className="text-content-secondary hidden text-[11px] font-medium sm:block">

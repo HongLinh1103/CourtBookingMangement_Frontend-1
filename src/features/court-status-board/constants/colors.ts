@@ -1,6 +1,6 @@
 /**
  * Canonical color definitions for Court Status Board
- * Derived from business requirements and pixel-matched with ALOBO design
+ * Derived from business requirements and pixel-matched with LN BADMINTION design
  */
 export const STATUS_COLORS = {
   AVAILABLE: '#FFFFFF',

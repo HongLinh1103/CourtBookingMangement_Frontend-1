@@ -340,7 +340,7 @@
       "balancedSkill": "Play at your level",
       "filtersLabel": "Match filters",
       "listLabel": "Available matches",
-      "footer": "© 2026 ALOBO Badminton Booking & Player Matching System. All rights reserved.",
+      "footer": "© 2026 LN BADMINTION. All rights reserved.",
       "resultCount": "{{count}} matches",
       "loading": "Loading available badminton matches",
       "updating": "Updating",
@@ -793,7 +793,7 @@
     "missingPhone": "Your account has no valid phone number. Enter a phone number to continue.",
     "profilePage": {
       "title": "My profile",
-      "description": "Manage the personal details associated with your CourtNow account.",
+      "description": "Manage the personal details associated with your LN BADMINTION account.",
       "sectionTitle": "Personal information",
       "sectionDescription": "Your email and phone number are read-only because they are used to identify your account.",
       "displayName": "Display name",
@@ -1284,7 +1284,7 @@
       "noAccount": "No account yet?",
       "registerLink": "Create one",
       "google": "Continue with Google",
-      "ownerBanner": "Court owner or staff? Tap here to get ALOBO — the venue management app."
+      "ownerBanner": "Court owner or staff? Tap here to get LN BADMINTION — the venue management app."
     },
     "register": {
       "title": "Create account",
@@ -1309,7 +1309,7 @@
       "phoneRequired": "Enter a phone number to continue",
       "phoneInvalid": "Phone number must be 9–10 digits",
       "emailRequired": "Enter an email to continue",
-      "emailInvalid": "Check the email format, e.g. name@alobo.vn",
+      "emailInvalid": "Check the email format, e.g. name@example.com",
       "fullNameRequired": "Enter your full name to continue",
       "fullNameShort": "Full name needs at least 2 characters",
       "passwordRequired": "Enter a password to continue",

@@ -40,7 +40,7 @@ export const MembershipCard: React.FC<MembershipCardProps> = memo(({ customer })
             <Award className="size-5 text-white" />
           </div>
           <span className="font-extrabold tracking-wider text-xs uppercase opacity-90">
-            ALOBO BADMINTON CLUB
+            LN BADMINTION
           </span>
         </div>
 
