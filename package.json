@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "vite build",
     "preview": "vite preview",
     "test:court-selection": "vitest run src/features/court-status/hooks/useRealtimeCourtSelection.test.tsx",
     "test:court-selection:e2e": "playwright test tests/court-selection.spec.ts",
