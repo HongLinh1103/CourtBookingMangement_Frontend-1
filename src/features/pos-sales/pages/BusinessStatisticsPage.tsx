@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, CalendarDays, LayoutGrid, Receipt, ShoppingBag } from 'lucide-react';
+import { BarChart3, CalendarDays, CalendarRange, LayoutGrid, Receipt, ShoppingBag } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { paths } from '@/app/router/paths';
 import { BranchSelector } from '@/components/branches/BranchSelector';
 import { businessStatisticsTitle } from '@/components/layout/management-navigation';
 import { PageHeader } from '@/components/management';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { PosDatePicker } from '../components/PosDatePicker';
 import { PosWorkspaceTabs } from '../components/PosWorkspaceShell';
 import { BusinessStatisticsContent } from '../components/BusinessStatisticsContent';
 import { datePresets, formatDate, getPresetRange, statisticsApi, type DatePreset, type DateRange } from '../business-statistics';
@@ -86,6 +88,7 @@ const BusinessStatisticsPage = () => {
           <p className="mb-1.5 text-sm font-semibold text-slate-700">{canSeeAll ? 'Chi nhánh' : 'Chi nhánh đang quản lý'}</p>
           <BranchSelector
             aria-label="Chi nhánh thống kê"
+            className="rounded-xl"
             branches={canSeeAll ? [{ id: allBranches, name: 'Tất cả chi nhánh' }, ...available] : available}
             value={selected}
             onChange={setChoice}
@@ -103,33 +106,77 @@ const BusinessStatisticsPage = () => {
         stretch
       />
 
-      <section className="border-line bg-surface rounded-xl border p-4">
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-bold text-slate-900">Khoảng thời gian</h2>
-            <p className="mt-1 text-sm text-slate-600">{formatDate(range.from)} – {formatDate(range.to)}</p>
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
+              <CalendarRange aria-hidden className="size-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Khoảng thời gian</h2>
+              <p className="mt-0.5 text-sm font-medium tabular-nums text-slate-500">
+                {formatDate(range.from)} – {formatDate(range.to)}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {(Object.entries(datePresets) as Array<[DatePreset, string]>).map(([id, label]) => (
-              <Button key={id} size="sm" variant={preset === id ? 'primary' : 'outline'}
-                aria-pressed={preset === id} onClick={() => selectPreset(id)}>{label}</Button>
-            ))}
+          <div
+            role="group"
+            aria-label="Chọn nhanh khoảng thời gian"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200/90 bg-slate-50/80 p-1"
+          >
+            {(Object.entries(datePresets) as Array<[DatePreset, string]>).map(([id, label]) => {
+              const active = preset === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => selectPreset(id)}
+                  className={cn(
+                    'min-h-8 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
+                    active
+                      ? 'bg-brand-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900',
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
         {preset === 'custom' && (
-          <form onSubmit={applyRange} className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="text-sm font-semibold text-slate-700">
-              Từ ngày
-              <input className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2" type="date" required
-                value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} />
-            </label>
-            <label className="text-sm font-semibold text-slate-700">
-              Đến ngày
-              <input className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2" type="date" required
-                value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
-            </label>
-            <Button type="submit">Áp dụng</Button>
-            {rangeError && <p role="alert" className="w-full text-sm text-red-700">{rangeError}</p>}
+          <form onSubmit={applyRange} className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">Từ ngày</span>
+              <PosDatePicker
+                ariaLabel="Từ ngày"
+                align="left"
+                value={draft.from}
+                maxDate={draft.to || undefined}
+                onChange={(value) => {
+                  setDraft((prev) => ({ ...prev, from: value }));
+                  setRangeError('');
+                }}
+                className="w-44"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">Đến ngày</span>
+              <PosDatePicker
+                ariaLabel="Đến ngày"
+                align="left"
+                value={draft.to}
+                minDate={draft.from || undefined}
+                onChange={(value) => {
+                  setDraft((prev) => ({ ...prev, to: value }));
+                  setRangeError('');
+                }}
+                className="w-44"
+              />
+            </div>
+            <Button type="submit" className="h-10 rounded-xl px-4">Áp dụng</Button>
+            {rangeError && <p role="alert" className="w-full text-sm font-medium text-red-700">{rangeError}</p>}
           </form>
         )}
       </section>

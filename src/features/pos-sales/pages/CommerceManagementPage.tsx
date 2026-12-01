@@ -13,8 +13,6 @@ import {
   Truck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { TablePagination } from '@/components/management';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardBody } from '@/components/ui/card';
 import { queryClient } from '@/lib/query-client';
 import { toast } from '@/lib/toast';
@@ -23,12 +21,11 @@ import { PERMISSIONS as P } from '@/shared/constants/permissions';
 import { paths } from '@/app/router/paths';
 import { inventoryWorkspaceTitle, productCatalogTitle } from '@/components/layout/management-navigation';
 import { posSalesApi } from '../api';
-import { loadInventory } from '../inventory-overview';
 import { CategoriesSection } from '../components/CategoriesSection';
 import { InventorySection } from '../components/InventorySection';
+import { ProductsSection } from '../components/ProductsSection';
 import { StockHistorySection } from '../components/StockHistorySection';
 import { PosWorkspaceHeader, PosWorkspaceTabs } from '../components/PosWorkspaceShell';
-import type { Product } from '../types';
 
 type Section =
   | 'categories'
@@ -60,8 +57,6 @@ const catalogSections = ['categories', 'products'];
 const inventorySections = ['inventory', 'movements', 'receipts'];
 
 const queryKeys = {
-  categories: ['pos-sales', 'management', 'categories'] as const,
-  products: ['pos-sales', 'management', 'catalog-products'] as const,
   branchProducts: (branchId: string) => ['pos-sales', 'management', 'branch-products', branchId] as const,
   inventory: (branchId: string) => ['pos-sales', 'management', 'inventory', branchId] as const,
   productSuppliers: (branchId: string) => ['pos-sales', 'management', 'product-suppliers', branchId] as const,
@@ -72,15 +67,6 @@ const queryKeys = {
   order: (branchId: string, orderId: string) => ['pos-sales', 'management', 'order', branchId, orderId] as const,
   invoice: (branchId: string, invoiceId: string) => ['pos-sales', 'management', 'invoice', branchId, invoiceId] as const,
 };
-
-const invalidateCatalogViews = () =>
-  Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'categories'] }),
-    queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'catalog-products'] }),
-    queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'branch-products'] }),
-    queryClient.invalidateQueries({ queryKey: ['pos-sales', 'catalog'] }),
-    queryClient.invalidateQueries({ queryKey: ['pos-sales', 'products'] }),
-  ]);
 
 const invalidateInventoryViews = (branchId: string) =>
   Promise.all([
@@ -253,7 +239,7 @@ const CommerceManagementPage = ({ section }: { section: Section }) => {
   return (
     <ManagementFrame section={section} branchId={activeBranchId} setBranchId={handleBranchChange}>
       {section === 'categories' && <CategoriesSection />}
-      {section === 'products' && <ProductsPage branchId={branchId} />}
+      {section === 'products' && <ProductsSection branchId={branchId} />}
       {section === 'inventory' && <InventorySection key={branchId} branchId={branchId} />}
       {section === 'movements' && <StockHistorySection key={branchId} branchId={branchId} direction="out" />}
       {section === 'receipts' && <StockHistorySection key={branchId} branchId={branchId} direction="in" />}
@@ -266,206 +252,9 @@ const CommerceManagementPage = ({ section }: { section: Section }) => {
   );
 };
 
-const CategoryFilter = ({ categories, value, onChange, disabled }: {
-  categories?: Array<{ id: string; name: string }>;
-  value: string;
-  onChange: (id: string) => void;
-  disabled?: boolean;
-}) => (
-  <label className="block">
-    <span className={labelClass}>Danh mục</span>
-    <select className={inputClass} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-      <option value="">Tất cả danh mục</option>
-      {categories?.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-    </select>
-  </label>
-);
-
-const DeactivateDialog = ({ kind, name, pending, onClose, onConfirm }: {
-  kind: 'danh mục' | 'sản phẩm';
-  name: string;
-  pending: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
-}) => (
-  <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-    <DialogContent closeDisabled={pending} className="sm:max-w-md">
-      <DialogHeader>
-        <DialogTitle>Xác nhận ngừng hoạt động</DialogTitle>
-        <DialogDescription>Bạn có muốn ngừng hoạt động {kind} “{name}”?</DialogDescription>
-      </DialogHeader>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Quay lại</Button>
-        <Button type="button" variant="danger" disabled={pending} onClick={onConfirm}>
-          {pending ? 'Đang xử lý...' : 'Xác nhận ngừng'}
-        </Button>
-      </div>
-    </DialogContent>
-  </Dialog>
-);
-
-const ProductsPage = ({ branchId }: { branchId: string }) => {
-  const canViewInventory = useCan(P.INVENTORY_VIEW);
-  const balances = useQuery({
-    queryKey: [...queryKeys.inventory(branchId), 'product-list'],
-    queryFn: () => loadInventory((page) => posSalesApi.getInventory(branchId, { page })),
-    enabled: !!branchId && canViewInventory,
-  });
-  const suppliersQuery = useQuery({
-    queryKey: queryKeys.productSuppliers(branchId),
-    queryFn: () => posSalesApi.getProductSuppliers(branchId),
-    enabled: Boolean(branchId) && canViewInventory,
-  });
-  const stockByProduct = new Map(balances.data?.map((item) => [item.productId, item.quantityOnHand]));
-  const canCreate = useCan(P.PRODUCT_CREATE);
-  const canUpdate = useCan(P.PRODUCT_UPDATE);
-  const canDeactivate = useCan(P.PRODUCT_DEACTIVATE);
-  const categoriesQuery = useQuery({ queryKey: queryKeys.categories, queryFn: () => posSalesApi.getCategories() });
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const criteria = { search: search.trim() || undefined, categoryId: categoryFilter || undefined, page, pageSize };
-  const productsQuery = useQuery({
-    queryKey: [...queryKeys.products, criteria],
-    queryFn: () => posSalesApi.searchCatalogProducts(criteria),
-  });
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Product | null>(null);
-  const [toDeactivate, setToDeactivate] = useState<Product | null>(null);
-  const [categoryId, setCategoryId] = useState('');
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [supplierName, setSupplierName] = useState<string>();
-  const [unit, setUnit] = useState('cái');
-  const [cost, setCost] = useState('');
-  const [price, setPrice] = useState('');
-  const [trackInventory, setTrackInventory] = useState(true);
-  const [active, setActive] = useState(true);
-  const reset = () => { setEditing(null); setCategoryId(''); setName(''); setDescription(''); setSupplierName(undefined); setUnit('cái'); setCost(''); setPrice(''); setTrackInventory(true); setActive(true); };
-  const save = useMutation({
-    mutationFn: () => {
-      const input = {
-        categoryId, sku: editing?.sku ?? `SP-${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`,
-        barcode: editing?.barcode ?? undefined, name, description: description || undefined, unit,
-        supplierName, defaultCostPrice: cost ? Number(cost) : undefined, defaultSellingPrice: Number(price), trackInventory, isActive: active,
-      };
-      return editing ? posSalesApi.updateProduct(editing.id, input) : posSalesApi.createProduct(input);
-    },
-    onSuccess: async () => {
-      await invalidateCatalogViews();
-      toast.success(editing ? 'Sản phẩm đã được cập nhật.' : 'Sản phẩm đã được tạo.');
-      reset();
-      setFormOpen(false);
-    },
-    onError: notifyError,
-  });
-  const deactivate = useMutation({
-    mutationFn: (id: string) => posSalesApi.deactivateProduct(id),
-    onSuccess: async () => {
-      await invalidateCatalogViews();
-      setToDeactivate(null);
-      toast.success('Đã ngừng hoạt động sản phẩm.');
-    },
-    onError: notifyError,
-  });
-  const onSubmit = (event: FormEvent) => { event.preventDefault(); save.mutate(); };
-  const startEdit = (product: Product) => {
-    setFormOpen(true); setEditing(product); setCategoryId(product.categoryId);
-    setSupplierName(undefined);
-    setName(product.name); setDescription(product.description ?? ''); setUnit(product.unit);
-    setCost(product.defaultCostPrice === null ? '' : String(product.defaultCostPrice));
-    setPrice(String(product.defaultSellingPrice)); setTrackInventory(product.trackInventory); setActive(product.isActive);
-  };
-  return (
-    <div className="space-y-5">
-      <Card><CardBody className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-black text-slate-900">Danh sách sản phẩm</h2>
-          {canCreate && <Button type="button" onClick={() => { reset(); setFormOpen(true); }}>
-            <Plus aria-hidden className="size-4" />Thêm sản phẩm mới
-          </Button>}
-        </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Tìm theo mã sản phẩm, tên hoặc danh mục" value={search}
-            onChange={(value) => { setSearch(value); setPage(1); }} />
-          <CategoryFilter categories={categoriesQuery.data} value={categoryFilter}
-            disabled={categoriesQuery.isLoading || categoriesQuery.isError}
-            onChange={(id) => { setCategoryFilter(id); setPage(1); }} />
-        </div>
-        {balances.isError && <ErrorPanel error={balances.error} retry={() => void balances.refetch()} />}
-        {suppliersQuery.isError && <ErrorPanel error={suppliersQuery.error} retry={() => void suppliersQuery.refetch()} />}
-        {productsQuery.isLoading || categoriesQuery.isLoading ? <p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải sản phẩm...</p>
-          : productsQuery.isError ? <ErrorPanel error={productsQuery.error} retry={() => void productsQuery.refetch()} />
-            : categoriesQuery.isError ? <ErrorPanel error={categoriesQuery.error} retry={() => void categoriesQuery.refetch()} />
-              : productsQuery.data?.items.length ? (
-                <Table><thead><tr><TableHead>Mã sản phẩm</TableHead><TableHead>Tên sản phẩm</TableHead><TableHead>Danh mục</TableHead><TableHead>Đơn vị</TableHead><TableHead>Giá nhập</TableHead><TableHead>Giá bán</TableHead><TableHead>Tồn kho</TableHead><TableHead>Nhà cung cấp</TableHead><TableHead>Trạng thái</TableHead><TableHead>Thao tác</TableHead></tr></thead>
-                  <tbody>{productsQuery.data.items.map((product) => <tr key={product.id}>
-                    <TableCell><span className="font-semibold">{product.productCode}</span></TableCell>
-                    <TableCell>{product.name}</TableCell>
-                    <TableCell>{product.categoryName}</TableCell><TableCell>{product.unit}</TableCell>
-                    <TableCell>{product.defaultCostPrice == null ? '—' : amount(product.defaultCostPrice)}</TableCell>
-                    <TableCell>{amount(product.defaultSellingPrice)}</TableCell>
-                    <TableCell>{stockByProduct.get(product.id) ?? '—'}</TableCell>
-                    <TableCell>{product.supplierName ?? suppliersQuery.data?.[product.id] ?? '—'}</TableCell><TableCell>{product.isActive ? 'Hoạt động' : 'Đã ngưng'}</TableCell>
-                    <TableCell><div className="flex gap-2">{canUpdate && <Button size="sm" variant="outline" onClick={() => startEdit(product)}>Sửa</Button>}{canDeactivate && product.isActive && <Button size="sm" variant="outline" onClick={() => setToDeactivate(product)}>Ngừng</Button>}</div></TableCell>
-                  </tr>)}</tbody>
-                </Table>
-              ) : <EmptyPanel>Không có sản phẩm phù hợp.</EmptyPanel>}
-        {productsQuery.data?.metadata && <WarehousePagination metadata={productsQuery.data.metadata} page={page} pageSize={pageSize}
-          itemsLabel="sản phẩm" onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
-      </CardBody></Card>
-      {toDeactivate && <DeactivateDialog kind="sản phẩm" name={toDeactivate.name}
-        pending={deactivate.isPending} onClose={() => setToDeactivate(null)}
-        onConfirm={() => deactivate.mutate(toDeactivate.id)} />}
-      {formOpen && (
-        <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) setFormOpen(false); }}>
-          <DialogContent closeDisabled={save.isPending} className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-            <DialogHeader><DialogTitle>{editing ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm mới'}</DialogTitle></DialogHeader>
-        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={onSubmit}>
-          <label className="block"><span className={labelClass}>Danh mục</span><select className={inputClass} value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required><option value="">Chọn danh mục</option>{categoriesQuery.data?.filter((category) => category.isActive).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-          <Field label="Tên sản phẩm" value={name} onChange={setName} required />
-          <label className="block">
-            <span className={labelClass}>Nhà cung cấp</span>
-            <input className={inputClass} maxLength={200}
-              value={supplierName ?? (editing ? editing.supplierName ?? suppliersQuery.data?.[editing.id] : undefined) ?? ''}
-              onChange={(event) => setSupplierName(event.target.value)} />
-          </label>
-          <Field label="Đơn vị" value={unit} onChange={setUnit} required />
-          <Field label="Giá nhập" type="number" value={cost} onChange={setCost} min={0} step={0.01} />
-          <Field label="Giá bán" type="number" value={price} onChange={setPrice} min={0} step={0.01} required />
-          <Field label="Mô tả" value={description} onChange={setDescription} />
-          <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={trackInventory} onChange={(event) => setTrackInventory(event.target.checked)} /> Theo dõi tồn kho</label>
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} /> Đang hoạt động</label>
-            <Button type="submit" disabled={save.isPending || !categoriesQuery.data?.length}><Save className="size-4" />{save.isPending ? 'Đang lưu...' : 'Lưu sản phẩm'}</Button>
-            <Button type="button" variant="outline" disabled={save.isPending} onClick={() => setFormOpen(false)}>Hủy</Button>
-          </div>
-        </form>
-          </DialogContent>
-        </Dialog>
-      )}
-    </div>
-  );
-};
-
 const inventoryDate = (value: string) => new Date(value).toLocaleString('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
-
-const WarehousePagination = ({
-  metadata, page, pageSize, onPageChange, onPageSizeChange, itemsLabel = 'dòng',
-}: {
-  metadata: { totalCount: number; totalPages: number };
-  page: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
-  onPageSizeChange: (size: number) => void;
-  itemsLabel?: string;
-}) => (
-  <TablePagination pageNumber={page} pageSize={pageSize} totalCount={metadata.totalCount}
-    totalPages={metadata.totalPages} itemsLabel={itemsLabel} onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} />
-);
 
 type ReceiptLine = { categoryId?: string; productId: string; quantity: string; unitCost: string | null };
 

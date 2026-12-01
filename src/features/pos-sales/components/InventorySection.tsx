@@ -15,6 +15,7 @@ import {
   Search,
   SearchX,
   SlidersHorizontal,
+  Tags,
   TriangleAlert,
   X,
 } from 'lucide-react';
@@ -34,6 +35,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAuthorization } from '@/features/auth/authorization';
 import { queryClient } from '@/lib/query-client';
 import { toast } from '@/lib/toast';
@@ -61,6 +69,9 @@ const STOCK_STATUS_META: Record<
 
 const controlClass =
   'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 transition-all placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-60';
+
+const selectTriggerClass =
+  'group h-10 w-full rounded-xl border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 shadow-none transition-all hover:border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:ring-offset-0';
 
 const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
 const formatQty = (value: number) => numberFormat.format(value);
@@ -389,40 +400,52 @@ export const InventorySection = ({ branchId }: { branchId: string }) => {
               )}
             </div>
 
-            <select
-              aria-label="Danh mục"
-              className={controlClass}
-              value={categoryId}
+            <Select
+              value={categoryId || '__all__'}
               disabled={categories.isLoading || categories.isError}
-              onChange={(event) => {
-                setCategoryId(event.target.value);
+              onValueChange={(nextValue) => {
+                setCategoryId(nextValue === '__all__' ? '' : nextValue);
                 setPage(1);
               }}
             >
-              <option value="">Tất cả danh mục</option>
-              {categories.data?.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="Danh mục" className={selectTriggerClass}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <Tags aria-hidden className="size-4 shrink-0 text-slate-400" />
+                  <SelectValue placeholder="Tất cả danh mục" />
+                </div>
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-slate-200/90 shadow-xl">
+                <SelectItem value="__all__">Tất cả danh mục</SelectItem>
+                {categories.data?.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <select
-              aria-label="Trạng thái tồn kho"
-              className={controlClass}
-              value={stockStatus}
-              onChange={(event) => {
-                setStockStatus(event.target.value as '' | StockStateCode);
+            <Select
+              value={stockStatus || '__all__'}
+              onValueChange={(nextValue) => {
+                setStockStatus(nextValue === '__all__' ? '' : (nextValue as StockStateCode));
                 setPage(1);
               }}
             >
-              <option value="">Tất cả trạng thái</option>
-              {Object.entries(STOCK_STATUS_META).map(([code, meta]) => (
-                <option key={code} value={code}>
-                  {meta.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="Trạng thái tồn kho" className={selectTriggerClass}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <PackageCheck aria-hidden className="size-4 shrink-0 text-slate-400" />
+                  <SelectValue placeholder="Tất cả trạng thái" />
+                </div>
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-slate-200/90 shadow-xl">
+                <SelectItem value="__all__">Tất cả trạng thái</SelectItem>
+                {Object.entries(STOCK_STATUS_META).map(([code, meta]) => (
+                  <SelectItem key={code} value={code}>
+                    {meta.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -723,22 +746,29 @@ export const InventorySection = ({ branchId }: { branchId: string }) => {
             </DialogHeader>
 
             <form className="space-y-4 pt-1" onSubmit={handleAdjustSubmit}>
-              <label className="block">
+              <div>
                 <span className="mb-1.5 block text-sm font-semibold text-slate-700">
                   Loại điều chỉnh
                 </span>
-                <select
-                  className={controlClass}
+                <Select
                   value={movementType}
-                  onChange={(event) => setMovementType(event.target.value as AdjustmentType)}
+                  onValueChange={(nextValue) => setMovementType(nextValue as AdjustmentType)}
                 >
-                  {adjustmentTypes.map((type) => (
-                    <option key={type.value} value={type.value}>
-                      {type.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <SelectTrigger
+                    aria-label="Loại điều chỉnh"
+                    className={cn(selectTriggerClass, 'h-11 bg-slate-50/70 px-3.5 focus:bg-white')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-slate-200/90 shadow-xl">
+                    {adjustmentTypes.map((type) => (
+                      <SelectItem key={type.value} value={type.value}>
+                        {type.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
               <label className="block">
                 <span className="mb-1.5 block text-sm font-semibold text-slate-700">

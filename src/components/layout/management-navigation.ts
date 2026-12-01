@@ -28,7 +28,6 @@ const owner = ['branchOwner'] as const;
 const branchOperators = ['branchOwner', 'branchManager'] as const;
 
 const items: ManagementItem[] = [
-  { icon: BellRing, label: 'Quản lý thông báo', translationKey: 'bookingNotifications.title', descriptionKey: 'bookingNotifications.description', path: paths.notifications, gradient: 'bg-gradient-status', permission: PERMISSIONS.NOTIFICATION_VIEW },
   { icon: Building2, label: 'Quản lý chủ sân', path: paths.adminOwners, gradient: 'bg-gradient-social', roles: admin },
   { icon: KeyRound, label: 'Quản lý quyền', translationKey: 'navigation.permissions', path: paths.adminPermissions, gradient: 'bg-gradient-branch', roles: admin },
   { icon: Shield, label: 'Quản lý vai trò', translationKey: 'navigation.roles', path: paths.adminRoles, gradient: 'bg-gradient-member', roles: admin },
@@ -41,6 +40,7 @@ const items: ManagementItem[] = [
   { icon: FileBarChart, label: businessStatisticsTitle, path: paths.posDashboard, gradient: 'bg-gradient-revenue', roles: branchOperators },
   { icon: UsersRound, label: 'Hồ sơ ghép trận', translationKey: 'playerMatchingProfile.nav', path: paths.playerMatchingProfile, gradient: 'bg-gradient-member', roles: owner },
   { icon: UserCog, label: 'Quản lý nhân viên', translationKey: 'staffManagement.title', path: paths.staffManagement, gradient: 'bg-gradient-customer', roles: owner },
+  { icon: BellRing, label: 'Quản lý thông báo', translationKey: 'bookingNotifications.title', path: paths.notifications, gradient: 'bg-gradient-status', permission: PERMISSIONS.NOTIFICATION_VIEW },
 ];
 
 export const useManagementNavigation = () => {

@@ -2,27 +2,46 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import {
+  AlertTriangle,
+  Banknote,
   BarChart3,
+  Building2,
   Check,
-  ClipboardList,
+  CheckCircle2,
   Download,
+  Loader2,
+  Minus,
+  Package,
+  Plus,
   Printer,
+  QrCode,
   RefreshCw,
+  RotateCcw,
   Search,
+  SearchX,
+  ShoppingBag,
   ShoppingCart,
+  Trash2,
+  UserCheck,
+  X,
 } from 'lucide-react';
+import { paths } from '@/app/router/paths';
+import { ManagementEmptyState } from '@/components/management/ManagementEmptyState';
 import { Button } from '@/components/ui/button';
-import { Card, CardBody } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAuthorization } from '@/features/auth/authorization';
 import { queryClient } from '@/lib/query-client';
 import { toast } from '@/lib/toast';
-import { useAuthorization } from '@/features/auth/authorization';
+import { cn } from '@/lib/utils';
 import { PERMISSIONS as P } from '@/shared/constants/permissions';
-import { paths } from '@/app/router/paths';
 import { posSalesApi } from '../api';
+import { PosOrdersPanel } from '../components/PosOrdersPanel';
 import { PosWorkspaceHeader, PosWorkspaceTabs } from '../components/PosWorkspaceShell';
-import { formatSalesPaymentMethod, salesPaymentMethods } from '../sales-payment-methods';
+import { formatSalesPaymentMethod } from '../sales-payment-methods';
 import type { BranchProduct, CheckoutRequest, CustomerLookup, PosTransferQr, SalesOrder } from '../types';
+
 type CommerceTab = 'pos' | 'orders';
+
 const tabs: Array<{ id: CommerceTab; label: string; icon: typeof ShoppingCart }> = [
   { id: 'pos', label: 'Bán hàng', icon: ShoppingCart },
   { id: 'orders', label: 'Đơn hàng & báo cáo', icon: BarChart3 },
@@ -32,16 +51,13 @@ const queryKeys = {
   products: (branchId: string) => ['pos-sales', 'products', branchId] as const,
   catalog: ['pos-sales', 'catalog'] as const,
   inventory: (branchId: string) => ['pos-sales', 'inventory', branchId] as const,
-  movements: (branchId: string) => ['pos-sales', 'movements', branchId] as const,
-  receipts: (branchId: string) => ['pos-sales', 'receipts', branchId] as const,
   orders: (branchId: string) => ['pos-sales', 'orders', branchId] as const,
-  report: (branchId: string, from: string, to: string) =>
-    ['pos-sales', 'report', branchId, from, to] as const,
 };
 
 const inputClass =
-  'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100';
-const labelClass = 'mb-1.5 block text-sm font-semibold text-slate-700';
+  'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 transition-all outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-60';
+const labelClass = 'mb-1 block text-xs font-semibold text-slate-600';
+
 const currency = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
@@ -62,55 +78,35 @@ const errorMessage = (error: unknown) => {
 
 const notifyError = (error: unknown) => toast.error('Không thể hoàn tất', errorMessage(error));
 
-const Field = ({
-  label,
-  value,
-  onChange,
-  type = 'text',
-  placeholder,
-  required = false,
-  disabled,
-  min,
-  step,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  placeholder?: string;
-  required?: boolean;
-  disabled?: boolean;
-  min?: number;
-  step?: number;
-}) => (
-  <label className="block">
-    <span className={labelClass}>{label}</span>
-    <input
-      className={inputClass}
-      type={type}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      placeholder={placeholder}
-      required={required} disabled={disabled}
-      min={min}
-      step={step}
-    />
-  </label>
-);
-
 const ErrorPanel = ({ error, retry }: { error: unknown; retry: () => void }) => (
-  <div className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-    <span>{errorMessage(error)}</span>
-    <Button size="sm" variant="outline" onClick={retry}>
-      <RefreshCw className="size-4" />
-      Thử lại
+  <div
+    role="alert"
+    className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm"
+  >
+    <div className="grid size-12 place-items-center rounded-2xl border border-red-200 bg-red-50 text-red-600">
+      <AlertTriangle aria-hidden className="size-6" />
+    </div>
+    <p className="text-sm font-medium text-slate-700">{errorMessage(error)}</p>
+    <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-xl" onClick={retry}>
+      <RefreshCw aria-hidden className="size-4" />
+      <span>Thử lại</span>
     </Button>
   </div>
 );
 
-const EmptyPanel = ({ children }: { children: string }) => (
-  <p className="py-10 text-center text-sm text-slate-500">{children}</p>
-);
+function getQuickCashOptions(total: number): number[] {
+  if (total <= 0) return [];
+  const candidates = new Set<number>([total]);
+  const presets = [20_000, 50_000, 100_000, 200_000, 500_000];
+  for (const preset of presets) {
+    if (preset > total) candidates.add(preset);
+  }
+  if (total > 500_000) {
+    const rounded100k = Math.ceil(total / 100_000) * 100_000;
+    if (rounded100k > total) candidates.add(rounded100k);
+  }
+  return [...candidates].slice(0, 4);
+}
 
 const CommercePage = () => {
   const { hasPermission, hasAnyPermission } = useAuthorization();
@@ -126,7 +122,7 @@ const CommercePage = () => {
   };
 
   return (
-    <div className="pos-workspace min-w-0 space-y-3 py-3 sm:py-4">
+    <div className="pos-workspace min-w-0 space-y-4 py-4 sm:py-5">
       <PosWorkspaceHeader
         title="POS / Bán hàng"
         description="Lập đơn, thu tiền và theo dõi đơn bán hàng theo chi nhánh."
@@ -139,33 +135,42 @@ const CommercePage = () => {
         ariaLabel="Chức năng POS"
         stretch
         compact
-        tabs={availableTabs
-          .map(({ id, label, icon }) => ({
-            id,
-            label,
-            icon,
-            to: id === 'pos' ? paths.posSales : `${paths.posSales}?tab=${id}`,
-            active: activeTab === id,
-          }))}
+        tabs={availableTabs.map(({ id, label, icon }) => ({
+          id,
+          label,
+          icon,
+          to: id === 'pos' ? paths.posSales : `${paths.posSales}?tab=${id}`,
+          active: activeTab === id,
+        }))}
       />
 
       {activeTab === 'pos' && !hasPermission(P.SALES_VIEW) ? (
-        <Card><CardBody>
-          <p role="alert" className="text-sm font-semibold text-slate-800">
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-semibold text-amber-900 shadow-sm"
+        >
+          <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <p>
             Tài khoản chưa có quyền Bán hàng (sales.view). Hãy liên hệ quản trị viên để được cấp quyền.
           </p>
-        </CardBody></Card>
+        </div>
       ) : !branchId ? (
-        <Card>
-          <CardBody>
-            <EmptyPanel>Vui lòng chọn chi nhánh để bắt đầu.</EmptyPanel>
-          </CardBody>
-        </Card>
+        <ManagementEmptyState
+          icon={<Building2 aria-hidden className="size-7" />}
+          title="Chưa chọn chi nhánh"
+          description="Vui lòng chọn chi nhánh đang thao tác ở thanh tiêu đề phía trên để bắt đầu bán hàng hoặc xem báo cáo."
+        />
       ) : (
         <>
           {activeTab === 'pos' && <PosPanel key={branchId} branchId={branchId} />}
-          {activeTab === 'orders' && <OrdersPanel key={branchId} branchId={branchId}
-            canViewOrders={hasPermission(P.SALES_VIEW)} canViewReport={hasPermission(P.SALES_REPORT_VIEW)} />}
+          {activeTab === 'orders' && (
+            <PosOrdersPanel
+              key={branchId}
+              branchId={branchId}
+              canViewOrders={hasPermission(P.SALES_VIEW)}
+              canViewReport={hasPermission(P.SALES_REPORT_VIEW)}
+            />
+          )}
         </>
       )}
     </div>
@@ -186,7 +191,9 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
       return null;
     }
   });
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK_TRANSFER'>(savedTransfer ? 'BANK_TRANSFER' : 'CASH');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK_TRANSFER'>(
+    savedTransfer ? 'BANK_TRANSFER' : 'CASH',
+  );
   const [transferRequest, setTransferRequest] = useState<CheckoutRequest | null>(null);
   const [transferRevision, setTransferRevision] = useState(0);
   const [cashInput, setCashInput] = useState('');
@@ -218,19 +225,26 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
     queryFn: () => posSalesApi.searchCustomers(debouncedCustomerSearch),
     enabled: hasPermission(P.CUSTOMER_VIEW) && debouncedCustomerSearch.trim().length >= 2 && !selectedCustomer,
   });
+
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedCustomerSearch(customerSearch.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [customerSearch]);
-  useEffect(() => () => {
-    if (invoicePreviewUrl) URL.revokeObjectURL(invoicePreviewUrl);
-  }, [invoicePreviewUrl]);
+
+  useEffect(
+    () => () => {
+      if (invoicePreviewUrl) URL.revokeObjectURL(invoicePreviewUrl);
+    },
+    [invoicePreviewUrl],
+  );
+
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
   const categories = categoriesQuery.data ?? [];
   const stockByProduct = useMemo(
     () => new Map((inventoryQuery.data?.items ?? []).map((item) => [item.productId, item])),
     [inventoryQuery.data],
   );
+
   const filteredProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
     return products.filter((product) => {
@@ -240,20 +254,28 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
       return matchesSearch && (!categoryId || product.categoryId === categoryId);
     });
   }, [products, search, categoryId]);
+
   const cartProducts: BranchProduct[] = Object.entries(cart).flatMap(([productId, quantity]) => {
     if (quantity <= 0) return [];
-    const product = products.find((candidate) => candidate.productId === productId) ?? cartProductSnapshots[productId];
+    const product =
+      products.find((candidate) => candidate.productId === productId) ?? cartProductSnapshots[productId];
     return product ? [product] : [];
   });
   const customerOptions = customerQuery.data?.items ?? [];
-  const estimatedTotal = cartProducts.reduce(
-    (sum, product) => sum + Math.round(product.sellingPrice * (cart[product.productId] ?? 0) * 100), 0,
-  ) / 100;
+  const estimatedTotal =
+    cartProducts.reduce(
+      (sum, product) => sum + Math.round(product.sellingPrice * (cart[product.productId] ?? 0) * 100),
+      0,
+    ) / 100;
   const cashTendered = Number(cashInput);
-  const hasEnoughCash = cashInput.trim() !== '' && Number.isFinite(cashTendered)
-    && cashTendered >= estimatedTotal && cashTendered <= 9_999_999_999.99
-    && /^\d+(\.\d{1,2})?$/.test(cashInput);
+  const hasEnoughCash =
+    cashInput.trim() !== '' &&
+    Number.isFinite(cashTendered) &&
+    cashTendered >= estimatedTotal &&
+    cashTendered <= 9_999_999_999.99 &&
+    /^\d+(\.\d{1,2})?$/.test(cashInput);
   const cartQuantity = cartProducts.reduce((sum, product) => sum + (cart[product.productId] ?? 0), 0);
+  const quickCashOptions = useMemo(() => getQuickCashOptions(estimatedTotal), [estimatedTotal]);
 
   const hasInsufficientTrackedStock = cartProducts.some((product) => {
     if (!product.trackInventory) return false;
@@ -262,14 +284,23 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   const hasUnavailableCartProduct = cartProducts.some(
     (product) => !products.some((currentProduct) => currentProduct.productId === product.productId),
   );
-  const orderItems = cartProducts.map((product) => ({
-    productId: product.productId,
-    quantity: cart[product.productId] ?? 0,
-  })).sort((a, b) => a.productId.localeCompare(b.productId));
+  const orderItems = cartProducts
+    .map((product) => ({
+      productId: product.productId,
+      quantity: cart[product.productId] ?? 0,
+    }))
+    .sort((a, b) => a.productId.localeCompare(b.productId));
+
   const isCash = paymentMethod === 'CASH';
-  const canRequestQr = !isCash && hasPermission(P.SALES_CREATE) && orderItems.length > 0
-    && !hasInsufficientTrackedStock && !hasUnavailableCartProduct
-    && !productsQuery.isLoading && !inventoryQuery.isLoading;
+  const canRequestQr =
+    !isCash &&
+    hasPermission(P.SALES_CREATE) &&
+    orderItems.length > 0 &&
+    !hasInsufficientTrackedStock &&
+    !hasUnavailableCartProduct &&
+    !productsQuery.isLoading &&
+    !inventoryQuery.isLoading;
+
   const transferQuery = useQuery({
     queryKey: ['pos-sales', 'transfer-qr', branchId, transferRevision],
     queryFn: ({ signal }) => posSalesApi.getTransferQr(branchId, transferRequest!, signal),
@@ -280,22 +311,25 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   });
   const qrResult = !isCash && transferRequest ? transferQuery.data : null;
   const transfer = qrResult ?? savedTransfer;
+
   useEffect(() => {
     if (!qrResult) return;
     sessionStorage.setItem(transferStorageKey, JSON.stringify(qrResult));
     setSavedTransfer(qrResult);
   }, [qrResult, transferStorageKey]);
+
   const transferStatus = useQuery({
     queryKey: ['pos-sales', 'transfer-status', branchId, transfer?.paymentCode],
     queryFn: ({ signal }) => posSalesApi.getTransferStatus(branchId, transfer!.paymentCode, signal),
     enabled: !!transfer,
-    refetchInterval: (query) => !query.state.data || query.state.data.status === 'PENDING' ? 2000 : false,
+    refetchInterval: (query) => (!query.state.data || query.state.data.status === 'PENDING' ? 2000 : false),
     refetchIntervalInBackground: true,
   });
   const paidTransfer = transferStatus.data?.order;
   const transferInProgress = !!(transferRequest || savedTransfer);
 
-  const completeOrder = useCallback((order: SalesOrder, orderBranchId: string, cash?: number) => {
+  const completeOrder = useCallback(
+    (order: SalesOrder, orderBranchId: string, cash?: number) => {
       setCompletedChange(cash == null ? null : cash - order.totalAmount);
       if (orderBranchId === branchId) {
         setCart({});
@@ -324,7 +358,9 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
       void queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'report', orderBranchId] });
       void queryClient.invalidateQueries({ queryKey: ['business-statistics', 'report'] });
       void queryClient.invalidateQueries({ queryKey: ['business-statistics', 'sales-details'] });
-  }, [branchId, transferStorageKey]);
+    },
+    [branchId, transferStorageKey],
+  );
 
   useEffect(() => {
     if (transfer && paidTransfer) completeOrder(paidTransfer, branchId);
@@ -333,14 +369,18 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   const checkoutMutation = useMutation({
     mutationFn: ({ orderBranchId, input }: { orderBranchId: string; input: CheckoutRequest }) =>
       posSalesApi.checkout(orderBranchId, input),
-    onSuccess: (order, { orderBranchId, input }) => completeOrder(order, orderBranchId, input.cashTendered),
+    onSuccess: (order, { orderBranchId, input }) =>
+      completeOrder(order, orderBranchId, input.cashTendered),
     onError: (error, { orderBranchId }) => {
       const code =
         error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
           ? error.code
           : '';
       if (code === 'Sales.InsufficientCash') {
-        toast.error('Tiền khách đưa chưa đủ', 'Giá bán có thể đã thay đổi. Hãy kiểm tra lại tổng tiền.');
+        toast.error(
+          'Tiền khách đưa chưa đủ',
+          'Giá bán có thể đã thay đổi. Hãy kiểm tra lại tổng tiền.',
+        );
         void queryClient.invalidateQueries({ queryKey: queryKeys.products(orderBranchId) });
         return;
       }
@@ -375,8 +415,14 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   };
 
   const checkout = () => {
-    if (cartProducts.length === 0 || checkoutMutation.isPending || transferInProgress ||
-        (isCash ? !hasEnoughCash : !canRequestQr)) return;
+    if (
+      cartProducts.length === 0 ||
+      checkoutMutation.isPending ||
+      transferInProgress ||
+      (isCash ? !hasEnoughCash : !canRequestQr)
+    ) {
+      return;
+    }
     const booking = bookingId.trim();
     if (booking && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(booking)) {
       toast.error('Mã Booking không hợp lệ', 'Nhập UUID của booking thuộc chi nhánh này.');
@@ -397,11 +443,13 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
       setTransferRequest(input);
     }
   };
+
   const selectCustomer = (customer: CustomerLookup) => {
     setSelectedCustomer(customer);
     setCustomerSearch(customer.fullName);
     setDebouncedCustomerSearch('');
   };
+
   const clearCustomer = () => {
     setSelectedCustomer(null);
     setCustomerSearch('');
@@ -419,7 +467,9 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
         throw new Error('Trình duyệt đã chặn cửa sổ hóa đơn. Hãy cho phép cửa sổ bật lên rồi thử lại.');
       }
       const blob = await posSalesApi.getInvoicePdf(
-        completedOrderBranchId ?? branchId, invoiceId, action !== 'preview',
+        completedOrderBranchId ?? branchId,
+        invoiceId,
+        action !== 'preview',
       );
       const url = URL.createObjectURL(blob);
       if (action === 'preview') {
@@ -458,46 +508,143 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
   }
 
   return (
-    <div className="grid min-w-0 items-start gap-3 min-[56.25rem]:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
-      <Card className="border-line min-w-0 rounded-lg border shadow-none">
-        <CardBody className="space-y-3 px-4 py-4 sm:px-4 sm:py-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-lg font-extrabold text-slate-900">Chọn sản phẩm</h2>
-              <p className="text-sm text-slate-500">Giá bán và tồn kho được xác thực phía máy chủ.</p>
+    <div className="grid min-w-0 items-start gap-4 min-[56.25rem]:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
+      <section
+        aria-label="Chọn sản phẩm"
+        className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm"
+      >
+        <div className="space-y-3 border-b border-slate-100 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-brand-100 bg-brand-50 text-brand-700">
+                <Package aria-hidden className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold tracking-tight text-slate-900">Chọn sản phẩm</h2>
+                  {!productsQuery.isLoading && (
+                    <span className="inline-flex items-center rounded-full border border-brand-100 bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
+                      {filteredProducts.length} mặt hàng
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Giá bán và tồn kho được xác thực phía máy chủ.
+                </p>
+              </div>
             </div>
-            <label className="relative block w-full sm:max-w-[14rem] [&_input]:h-9">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+
+            <div className="relative w-full sm:max-w-xs">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400"
+              />
               <input
-                className={`${inputClass} pl-9`}
+                className={cn(inputClass, 'pl-10', search && 'pr-9')}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm tên, SKU hoặc mã vạch"
+                placeholder="Tìm tên, SKU hoặc mã vạch..."
                 aria-label="Tìm sản phẩm"
                 autoComplete="off"
               />
-            </label>
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Xóa tìm kiếm sản phẩm"
+                  onClick={() => setSearch('')}
+                  className="absolute top-1/2 right-2.5 grid size-6 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X aria-hidden className="size-3.5" />
+                </button>
+              )}
+            </div>
           </div>
-          <label className="block sm:max-w-[14rem]">
-            <span className={labelClass}>Danh mục</span>
-            <select
-              className={inputClass}
-              value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
-              aria-label="Lọc sản phẩm theo danh mục"
+
+          <div
+            role="group"
+            aria-label="Lọc sản phẩm theo danh mục"
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={categoryId === ''}
+              onClick={() => setCategoryId('')}
+              className={cn(
+                'min-h-9 shrink-0 rounded-xl border px-3 text-xs font-semibold transition-all',
+                categoryId === ''
+                  ? 'border-brand-600 bg-brand-600 text-white shadow-xs'
+                  : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:border-brand-200 hover:bg-brand-50/60 hover:text-brand-800',
+              )}
             >
-              <option value="">Tất cả danh mục</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>{category.name}</option>
-              ))}
-            </select>
-          </label>
+              Tất cả danh mục
+            </button>
+            {categories.map((category) => {
+              const selected = categoryId === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setCategoryId(selected ? '' : category.id)}
+                  className={cn(
+                    'min-h-9 shrink-0 rounded-xl border px-3 text-xs font-semibold transition-all',
+                    selected
+                      ? 'border-brand-600 bg-brand-600 text-white shadow-xs'
+                      : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:border-brand-200 hover:bg-brand-50/60 hover:text-brand-800',
+                  )}
+                >
+                  {category.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5">
           {productsQuery.isLoading ? (
-            <EmptyPanel>Đang tải sản phẩm...</EmptyPanel>
+            <div role="status" className="grid gap-3 sm:grid-cols-2 min-[56.25rem]:grid-cols-3">
+              <span className="sr-only">Đang tải sản phẩm...</span>
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="space-y-3 rounded-2xl border border-slate-200/80 p-3.5">
+                  <div className="flex justify-between gap-2">
+                    <Skeleton className="h-5 w-20 rounded-md" />
+                    <Skeleton className="h-5 w-14 rounded-full" />
+                  </div>
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-5 w-24" />
+                </div>
+              ))}
+            </div>
           ) : filteredProducts.length === 0 ? (
-            <EmptyPanel>Không có sản phẩm đang bán tại chi nhánh này.</EmptyPanel>
+            <ManagementEmptyState
+              className="rounded-none border-0 py-10 shadow-none"
+              icon={search || categoryId ? <SearchX aria-hidden className="size-7" /> : <Package aria-hidden className="size-7" />}
+              title={search || categoryId ? 'Không tìm thấy sản phẩm phù hợp' : 'Không có sản phẩm đang bán'}
+              description={
+                search || categoryId
+                  ? 'Thử đổi từ khóa tìm kiếm hoặc chọn danh mục khác.'
+                  : 'Chi nhánh này chưa có sản phẩm nào được bật bán trên POS.'
+              }
+              actions={
+                search || categoryId ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 rounded-xl"
+                    onClick={() => {
+                      setSearch('');
+                      setCategoryId('');
+                    }}
+                  >
+                    <RotateCcw aria-hidden className="size-4" />
+                    <span>Đặt lại bộ lọc</span>
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
-            <div className="grid gap-2 sm:grid-cols-2 min-[56.25rem]:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 min-[56.25rem]:grid-cols-3">
               {filteredProducts.map((product) => {
                 const stock = stockByProduct.get(product.productId);
                 const unavailable =
@@ -508,193 +655,404 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
                   stock !== undefined &&
                   stock.availableQuantity > 0 &&
                   stock.availableQuantity <= stock.reorderLevel;
+                const inCartQty = cart[product.productId] ?? 0;
+
                 return (
                   <button
                     key={product.productId}
                     type="button"
                     disabled={unavailable || checkoutMutation.isPending || transferInProgress}
-                    onClick={() => setQuantity(product, (cart[product.productId] ?? 0) + 1)}
-                    className="rounded-lg border border-slate-200 p-3 text-left text-sm transition hover:border-emerald-500 hover:bg-emerald-50/50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <span className="block font-bold text-slate-900">{product.name}</span>
-                    <span className="mt-1 block text-xs text-slate-500">
-                      {product.sku} · {product.categoryName}
-                    </span>
-                    <span className="mt-2 block font-extrabold text-emerald-800">
-                      {amount(product.sellingPrice)}
-                    </span>
-                    <span className={`mt-1 block text-xs ${unavailable ? 'font-semibold text-red-700' : lowStock ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
-                      {product.trackInventory
-                        ? inventoryQuery.isLoading
-                          ? 'Đang kiểm tra tồn kho...'
-                          : unavailable
-                          ? 'Hết hàng'
-                          : `Còn ${stock?.availableQuantity ?? 0} ${product.unit}${lowStock ? ' · Sắp hết' : ''}`
-                        : 'Không theo dõi tồn kho'}
-                    </span>
-                    {(cart[product.productId] ?? 0) > 0 && (
-                      <span className="mt-2 inline-flex rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">
-                        Trong giỏ: {cart[product.productId]}
-                      </span>
+                    onClick={() => setQuantity(product, inCartQty + 1)}
+                    className={cn(
+                      'group flex flex-col justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
+                      inCartQty > 0
+                        ? 'border-brand-500 bg-brand-50/45 ring-1 ring-brand-500/25'
+                        : 'border-slate-200/90 bg-white hover:border-brand-300 hover:bg-brand-50/25 hover:shadow-xs',
                     )}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="inline-flex rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          {product.categoryName}
+                        </span>
+                        <span
+                          className={cn(
+                            'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                            unavailable
+                              ? 'bg-red-50 text-red-700'
+                              : lowStock
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-emerald-50 text-emerald-700',
+                          )}
+                        >
+                          {product.trackInventory
+                            ? inventoryQuery.isLoading
+                              ? 'Đang kiểm...'
+                              : unavailable
+                                ? 'Hết hàng'
+                                : `Còn ${stock?.availableQuantity ?? 0} ${product.unit}`
+                            : 'Không giới hạn'}
+                        </span>
+                      </div>
+
+                      <p className="line-clamp-2 text-sm font-bold text-slate-900 group-hover:text-brand-900">
+                        {product.name}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-400">{product.sku}</p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                      <span className="text-base font-extrabold text-brand-700 tabular-nums">
+                        {amount(product.sellingPrice)}
+                      </span>
+                      {inCartQty > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-2xs tabular-nums">
+                          Trong giỏ: {inCartQty}
+                        </span>
+                      ) : (
+                        <span className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 transition-colors group-hover:border-brand-300 group-hover:bg-brand-600 group-hover:text-white">
+                          <Plus aria-hidden className="size-4" />
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
             </div>
           )}
-        </CardBody>
-      </Card>
+        </div>
+      </section>
 
-      <Card className="border-line min-w-0 rounded-lg border shadow-none">
-        <CardBody className="space-y-2 px-4 py-3 sm:px-4 sm:py-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-extrabold text-slate-900">Đơn hàng hiện tại</h2>
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-800">
-              {cartProducts.length} mặt hàng · {cartQuantity} sản phẩm
-            </span>
-          </div>
-          <div className="max-h-64 space-y-3 overflow-y-auto">
-            {cartProducts.length === 0 ? (
-              <p className="px-2 py-3 text-center text-sm text-slate-500">Chọn sản phẩm để tạo đơn hàng.</p>
-            ) : (
-              cartProducts.map((product) => {
-                const quantity = cart[product.productId] ?? 0;
-                return (
-                  <div key={product.productId} className="space-y-1.5 border-b border-line pb-2">
-                    <p className="break-words font-semibold text-slate-800">{product.name}</p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="text-slate-500">{amount(product.sellingPrice)}</span>
-                      <div className="flex items-center gap-1.5">
-                        <button type="button" className="grid size-8 place-items-center rounded border"
-                          disabled={checkoutMutation.isPending || transferInProgress} onClick={() => setQuantity(product, quantity - 1)}
-                          aria-label={`Giảm số lượng ${product.name}`}>−</button>
-                        <span className="min-w-5 text-center tabular-nums">{quantity}</span>
-                        <button type="button" className="grid size-8 place-items-center rounded border"
-                          disabled={checkoutMutation.isPending || transferInProgress || (product.trackInventory &&
-                            quantity >= (stockByProduct.get(product.productId)?.availableQuantity ?? 0))}
-                          onClick={() => setQuantity(product, quantity + 1)}
-                          aria-label={`Tăng số lượng ${product.name}`}>+</button>
-                      </div>
-                      <span className="font-semibold tabular-nums">{amount(product.sellingPrice * quantity)}</span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-          <dl className="space-y-1 border-t border-line pt-3 text-sm tabular-nums">
-            <div className="flex justify-between gap-2 font-bold">
-              <dt>Tổng tiền</dt><dd>{amount(estimatedTotal)}</dd>
+      <aside
+        aria-label="Đơn hàng hiện tại"
+        className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5 min-[56.25rem]:sticky min-[56.25rem]:top-20"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="grid size-9 place-items-center rounded-xl border border-brand-100 bg-brand-50 text-brand-700">
+              <ShoppingCart aria-hidden className="size-4" />
             </div>
-          </dl>
-          <div className="space-y-2 border-t border-line pt-3">
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
-              Phương thức thanh toán
-              <select
-                className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal"
-                value={paymentMethod}
-                disabled={checkoutMutation.isPending || transferInProgress}
-                onChange={(event) => {
-                  setPaymentMethod(event.target.value === 'BANK_TRANSFER' ? 'BANK_TRANSFER' : 'CASH');
-                  setTransferRequest(null);
-                  setTransferRevision((revision) => revision + 1);
-                }}
-              >
-                <option value="CASH">Tiền mặt</option>
-                <option value="BANK_TRANSFER">Chuyển khoản</option>
-              </select>
-            </label>
-            {isCash ? (
-              <div className="grid gap-2">
-                <label className="grid gap-1 text-sm font-medium">
-                  Tiền phải thu
-                  <output className="rounded-lg border border-line bg-slate-50 px-3 py-2 font-semibold tabular-nums">
-                    {amount(estimatedTotal)}
-                  </output>
+            <h2 className="text-base font-bold text-slate-900 sm:text-lg">Đơn hàng hiện tại</h2>
+          </div>
+          <span className="rounded-full border border-brand-100 bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700 tabular-nums">
+            {cartProducts.length} mặt hàng · {cartQuantity}
+          </span>
+        </div>
+
+        <div className="max-h-64 space-y-2.5 overflow-y-auto pr-0.5">
+          {cartProducts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center">
+              <ShoppingBag aria-hidden className="size-7 text-slate-300" />
+              <p className="text-xs font-medium text-slate-500">
+                Chọn sản phẩm bên trái để thêm vào đơn hàng.
+              </p>
+            </div>
+          ) : (
+            cartProducts.map((product) => {
+              const quantity = cart[product.productId] ?? 0;
+              return (
+                <div
+                  key={product.productId}
+                  className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/50 p-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 text-sm font-semibold text-slate-900 break-words">
+                      {product.name}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={checkoutMutation.isPending || transferInProgress}
+                      onClick={() => setQuantity(product, 0)}
+                      aria-label={`Xóa ${product.name}`}
+                      className="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                    >
+                      <Trash2 aria-hidden className="size-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-500 tabular-nums">
+                      {amount(product.sellingPrice)} / {product.unit}
+                    </span>
+                    <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+                      <button
+                        type="button"
+                        className="grid size-7 place-items-center rounded-md text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-40"
+                        disabled={checkoutMutation.isPending || transferInProgress}
+                        onClick={() => setQuantity(product, quantity - 1)}
+                        aria-label={`Giảm số lượng ${product.name}`}
+                      >
+                        <Minus aria-hidden className="size-3.5" />
+                      </button>
+                      <span className="min-w-6 text-center text-xs font-bold text-slate-900 tabular-nums">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        className="grid size-7 place-items-center rounded-md text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-40"
+                        disabled={
+                          checkoutMutation.isPending ||
+                          transferInProgress ||
+                          (product.trackInventory &&
+                            quantity >= (stockByProduct.get(product.productId)?.availableQuantity ?? 0))
+                        }
+                        onClick={() => setQuantity(product, quantity + 1)}
+                        aria-label={`Tăng số lượng ${product.name}`}
+                      >
+                        <Plus aria-hidden className="size-3.5" />
+                      </button>
+                    </div>
+                    <span className="text-sm font-bold text-slate-900 tabular-nums">
+                      {amount(product.sellingPrice * quantity)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <dl className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-sm font-semibold text-slate-600">Tổng thanh toán</dt>
+            <dd className="text-xl font-black text-brand-700">{amount(estimatedTotal)}</dd>
+          </div>
+        </dl>
+
+        <div className="space-y-3 border-t border-slate-100 pt-3">
+          <div>
+            <span className={labelClass}>Phương thức thanh toán</span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: 'CASH', label: 'Tiền mặt', icon: Banknote },
+                  { id: 'BANK_TRANSFER', label: 'Chuyển khoản', icon: QrCode },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const selected = paymentMethod === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={checkoutMutation.isPending || transferInProgress}
+                    onClick={() => {
+                      setPaymentMethod(id);
+                      setTransferRequest(null);
+                      setTransferRevision((revision) => revision + 1);
+                    }}
+                    className={cn(
+                      'flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-all disabled:opacity-50',
+                      selected
+                        ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-brand-600/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                    )}
+                  >
+                    <Icon aria-hidden className="size-4" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {isCash ? (
+            <div className="space-y-2.5">
+              <div>
+                <label className="block">
+                  <span className={labelClass}>Tiền khách đưa</span>
+                  <input
+                    className={cn(inputClass, 'font-semibold tabular-nums')}
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={cashInput}
+                    onChange={(event) => setCashInput(event.target.value)}
+                    placeholder="Nhập số tiền..."
+                  />
                 </label>
-                <Field label="Tiền khách đưa" type="number" min={0} step={0.01} value={cashInput} onChange={setCashInput} />
-                <label className="grid gap-1 text-sm font-medium">
-                  Tiền thối khách
-                  <output className="rounded-lg border border-line bg-emerald-50 px-3 py-2 font-semibold tabular-nums text-emerald-800">
-                    {cartProducts.length > 0 && hasEnoughCash ? amount(cashTendered - estimatedTotal) : '—'}
-                  </output>
-                </label>
-                {cartProducts.length > 0 && cashInput !== '' && !hasEnoughCash && (
-                  <p role="status" className="text-xs text-red-700">Nhập số tiền hợp lệ và đủ để thanh toán.</p>
+
+                {quickCashOptions.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {quickCashOptions.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCashInput(String(preset))}
+                        className={cn(
+                          'rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors tabular-nums',
+                          cashInput === String(preset)
+                            ? 'border-brand-600 bg-brand-600 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-300 hover:bg-brand-50',
+                        )}
+                      >
+                        {preset === estimatedTotal ? 'Đủ tiền' : amount(preset)}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
-            ) : transferInProgress && (
-              <div className="grid gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm">
-                {transferQuery.isFetching && !transfer && <p role="status">Đang tạo mã QR…</p>}
+
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-sm">
+                <span className="font-medium text-emerald-900">Tiền thối khách</span>
+                <output className="font-bold text-emerald-700 tabular-nums">
+                  {cartProducts.length > 0 && hasEnoughCash
+                    ? amount(cashTendered - estimatedTotal)
+                    : '—'}
+                </output>
+              </div>
+
+              {cartProducts.length > 0 && cashInput !== '' && !hasEnoughCash && (
+                <p role="status" className="text-xs font-medium text-red-600">
+                  Nhập số tiền hợp lệ và đủ để thanh toán.
+                </p>
+              )}
+            </div>
+          ) : (
+            transferInProgress && (
+              <div className="space-y-3 rounded-2xl border border-brand-200 bg-brand-50/50 p-3.5 text-sm">
+                {transferQuery.isFetching && !transfer && (
+                  <p role="status" className="flex items-center gap-2 font-medium text-brand-800">
+                    <Loader2 aria-hidden className="size-4 animate-spin" />
+                    <span>Đang tạo mã QR…</span>
+                  </p>
+                )}
                 {transferQuery.isError && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p role="alert" className="text-red-700">Không thể tạo mã QR. Kiểm tra số tiền hoặc cấu hình SePay.</p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => void transferQuery.refetch()}>Thử lại</Button>
+                    <p role="alert" className="text-xs font-medium text-red-700">
+                      Không thể tạo mã QR. Kiểm tra số tiền hoặc cấu hình SePay.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="rounded-xl"
+                      onClick={() => void transferQuery.refetch()}
+                    >
+                      Thử lại
+                    </Button>
                   </div>
                 )}
                 {transfer && (
                   <>
-                    <img src={transfer.qrUrl} alt="Mã QR chuyển khoản SePay" className="mx-auto size-48 rounded-lg border border-line bg-white" />
-                    <dl className="grid grid-cols-2 gap-2 break-words">
-                      <div><dt>Ngân hàng</dt><dd className="font-semibold">{transfer.bankCode}</dd></div>
-                      <div><dt>Số tài khoản</dt><dd className="font-semibold">{transfer.bankAccountNumber}</dd></div>
-                      <div className="col-span-2"><dt>Chủ tài khoản</dt><dd className="font-semibold">{transfer.accountHolderName}</dd></div>
-                      <div><dt>Số tiền chuyển khoản</dt><dd className="font-semibold">{amount(transfer.amount)}</dd></div>
-                      <div><dt>Nội dung chuyển khoản</dt><dd className="font-mono font-semibold">{transfer.paymentCode}</dd></div>
+                    <div className="mx-auto w-fit rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+                      <img
+                        src={transfer.qrUrl}
+                        alt="Mã QR chuyển khoản SePay"
+                        className="size-44 rounded-xl"
+                      />
+                    </div>
+                    <dl className="grid grid-cols-2 gap-2 rounded-xl border border-brand-100 bg-white p-3 text-xs break-words">
+                      <div>
+                        <dt className="text-slate-500">Ngân hàng</dt>
+                        <dd className="font-bold text-slate-900">{transfer.bankCode}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Số tài khoản</dt>
+                        <dd className="font-bold text-slate-900">{transfer.bankAccountNumber}</dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-slate-500">Chủ tài khoản</dt>
+                        <dd className="font-bold text-slate-900">{transfer.accountHolderName}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Số tiền</dt>
+                        <dd className="font-bold text-brand-700">{amount(transfer.amount)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Nội dung CK</dt>
+                        <dd className="font-mono font-bold text-slate-900">{transfer.paymentCode}</dd>
+                      </div>
                     </dl>
                     {transferStatus.data?.status === 'REVIEW' ? (
-                      <p role="alert" className="rounded-lg bg-amber-100 p-2 text-amber-950">
+                      <p role="alert" className="rounded-xl bg-amber-100 p-2.5 text-xs font-medium text-amber-950">
                         Đã nhận giao dịch chuyển khoản. Đơn hàng cần được đối soát trước khi hoàn tất.
                       </p>
                     ) : (
-                      <p role="status" className="border-t border-emerald-200 pt-3 font-medium">
-                        {transferStatus.isError ? 'Tạm thời chưa kiểm tra được. Hệ thống sẽ thử lại.'
-                          : 'Đang chờ SePay xác nhận chuyển khoản…'}
+                      <p role="status" className="flex items-center gap-2 text-xs font-medium text-brand-800">
+                        <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                        <span>
+                          {transferStatus.isError
+                            ? 'Tạm thời chưa kiểm tra được. Hệ thống sẽ thử lại.'
+                            : 'Đang chờ SePay xác nhận chuyển khoản…'}
+                        </span>
                       </p>
                     )}
                   </>
                 )}
               </div>
-            )}
+            )
+          )}
+        </div>
+
+        {(hasInsufficientTrackedStock || hasUnavailableCartProduct) && (
+          <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+            {hasUnavailableCartProduct
+              ? 'Một sản phẩm trong giỏ không còn được bán tại chi nhánh này. Hãy xóa sản phẩm đó trước khi thanh toán.'
+              : 'Số lượng trong giỏ đang cao hơn tồn kho khả dụng mới nhất. Hãy giảm số lượng trước khi thanh toán.'}
+          </p>
+        )}
+
+        {hasPermission(P.SALES_CREATE) && (
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 rounded-xl"
+              disabled={(!transferInProgress && cartProducts.length === 0) || checkoutMutation.isPending}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    transfer
+                      ? 'Đóng đơn đang chờ? Nếu khách chuyển khoản theo QR này, hệ thống vẫn xử lý giao dịch.'
+                      : 'Hủy đơn hiện tại?',
+                  )
+                ) {
+                  return;
+                }
+                setCart({});
+                setCartProductSnapshots({});
+                clearCustomer();
+                setBookingId('');
+                setNotes('');
+                setCashInput('');
+                setPaymentMethod('CASH');
+                setTransferRequest(null);
+                setSavedTransfer(null);
+                sessionStorage.removeItem(transferStorageKey);
+              }}
+            >
+              {transfer ? 'Đóng đơn chờ' : 'Hủy đơn'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="min-h-11 rounded-xl"
+              onClick={checkout}
+              loading={checkoutMutation.isPending}
+              disabled={
+                cartProducts.length === 0 ||
+                checkoutMutation.isPending ||
+                transferInProgress ||
+                (isCash ? !hasEnoughCash : !canRequestQr) ||
+                hasInsufficientTrackedStock ||
+                hasUnavailableCartProduct ||
+                productsQuery.isLoading ||
+                inventoryQuery.isLoading
+              }
+            >
+              <Check aria-hidden className="size-4" />
+              <span>{isCash ? 'Thanh toán' : 'Tạo mã QR'}</span>
+            </Button>
           </div>
-          {(hasInsufficientTrackedStock || hasUnavailableCartProduct) && (
-            <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              {hasUnavailableCartProduct
-                ? 'Một sản phẩm trong giỏ không còn được bán tại chi nhánh này. Hãy xóa sản phẩm đó trước khi thanh toán.'
-                : 'Số lượng trong giỏ đang cao hơn tồn kho khả dụng mới nhất. Hãy giảm số lượng trước khi thanh toán.'}
-            </p>
-          )}
-          {hasPermission(P.SALES_CREATE) && (
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" size="sm"
-                disabled={(!transferInProgress && cartProducts.length === 0) || checkoutMutation.isPending}
-                onClick={() => {
-                  if (!window.confirm(transfer
-                    ? 'Đóng đơn đang chờ? Nếu khách chuyển khoản theo QR này, hệ thống vẫn xử lý giao dịch.'
-                    : 'Hủy đơn hiện tại?')) return;
-                  setCart({});
-                  setCartProductSnapshots({});
-                  clearCustomer();
-                  setBookingId('');
-                  setNotes('');
-                  setCashInput('');
-                  setPaymentMethod('CASH');
-                  setTransferRequest(null);
-                  setSavedTransfer(null);
-                  sessionStorage.removeItem(transferStorageKey);
-                }}>{transfer ? 'Đóng đơn đang chờ' : 'Hủy đơn'}</Button>
-              <Button type="button" size="sm" onClick={checkout} loading={checkoutMutation.isPending}
-                disabled={cartProducts.length === 0 || checkoutMutation.isPending || transferInProgress || (isCash ? !hasEnoughCash : !canRequestQr) ||
-                  hasInsufficientTrackedStock || hasUnavailableCartProduct || productsQuery.isLoading || inventoryQuery.isLoading}>
-                <Check aria-hidden className="size-4" /> {isCash ? 'Thanh toán' : 'Tạo mã QR'}
-              </Button>
-            </div>
-          )}
-          <details className="border-t border-line pt-2">
-            <summary className="cursor-pointer text-sm font-medium text-slate-600">
-              Thông tin đơn hàng (không bắt buộc)
-            </summary>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2 [&_input]:h-9 [&_select]:h-9 [&_label>span:first-child]:text-xs">
+        )}
+
+        <details className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-600 select-none">
+            Thông tin đơn hàng (không bắt buộc)
+          </summary>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
             <div className="relative block sm:col-span-2">
               <label className="block">
                 <span className={labelClass}>Khách hàng (không bắt buộc)</span>
@@ -739,36 +1097,72 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
                   disabled={checkoutMutation.isPending || transferInProgress}
                 />
               </label>
+
               {selectedCustomer && (
-                <div className="mt-1 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                  <span>Đã chọn: {selectedCustomer.fullName} · {selectedCustomer.phoneNumber}</span>
-                  <button type="button" className="font-bold underline" onClick={clearCustomer} disabled={checkoutMutation.isPending || transferInProgress}>Bỏ chọn</button>
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <UserCheck aria-hidden className="size-3.5 shrink-0" />
+                    <span>
+                      {selectedCustomer.fullName} · {selectedCustomer.phoneNumber}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="font-bold underline"
+                    onClick={clearCustomer}
+                    disabled={checkoutMutation.isPending || transferInProgress}
+                  >
+                    Bỏ chọn
+                  </button>
                 </div>
               )}
+
               {!selectedCustomer &&
                 customerSearch.trim() === debouncedCustomerSearch &&
                 debouncedCustomerSearch.length >= 2 && (
-                <ul id="pos-customer-results" role="listbox" className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                  {customerQuery.isLoading ? <li role="status" className="p-3 text-sm text-slate-500">Đang tìm khách hàng...</li>
-                    : customerQuery.isError ? <li className="p-3"><ErrorPanel error={customerQuery.error} retry={() => void customerQuery.refetch()} /></li>
-                      : customerOptions.length ? customerOptions.map((customer, index) => (
+                  <ul
+                    id="pos-customer-results"
+                    role="listbox"
+                    className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
+                  >
+                    {customerQuery.isLoading ? (
+                      <li role="status" className="p-3 text-xs text-slate-500">
+                        Đang tìm khách hàng...
+                      </li>
+                    ) : customerQuery.isError ? (
+                      <li className="p-2">
+                        <ErrorPanel error={customerQuery.error} retry={() => void customerQuery.refetch()} />
+                      </li>
+                    ) : customerOptions.length ? (
+                      customerOptions.map((customer, index) => (
                         <li
                           key={customer.id}
                           id={`pos-customer-option-${index}`}
                           role="option"
                           aria-selected={activeCustomerIndex === index}
-                          className={`cursor-pointer px-3 py-2 text-sm hover:bg-emerald-50 ${activeCustomerIndex === index ? 'bg-emerald-50' : ''}`}
+                          className={cn(
+                            'cursor-pointer rounded-lg px-3 py-2 text-sm hover:bg-brand-50',
+                            activeCustomerIndex === index && 'bg-brand-50',
+                          )}
                           onMouseDown={(event) => event.preventDefault()}
                           onMouseEnter={() => setActiveCustomerIndex(index)}
                           onClick={() => selectCustomer(customer)}
                         >
                           <span className="block font-semibold text-slate-800">{customer.fullName}</span>
-                          <span className="block text-xs text-slate-500">{customer.phoneNumber}{customer.membershipLevelName ? ` · ${customer.membershipLevelName}` : ''}{customer.isGuest ? ' · Khách vãng lai' : ''}</span>
+                          <span className="block text-xs text-slate-500">
+                            {customer.phoneNumber}
+                            {customer.membershipLevelName ? ` · ${customer.membershipLevelName}` : ''}
+                            {customer.isGuest ? ' · Khách vãng lai' : ''}
+                          </span>
                         </li>
-                      )) : <li className="p-3 text-sm text-slate-500">Không tìm thấy khách hàng.</li>}
-                </ul>
-              )}
+                      ))
+                    ) : (
+                      <li className="p-3 text-xs text-slate-500">Không tìm thấy khách hàng.</li>
+                    )}
+                  </ul>
+                )}
             </div>
+
             <label className="block">
               <span className={labelClass}>Mã Booking (không bắt buộc)</span>
               <input
@@ -780,237 +1174,101 @@ const PosPanel = ({ branchId }: { branchId: string }) => {
                 title="Nhập mã UUID của booking thuộc chi nhánh này."
                 disabled={checkoutMutation.isPending || transferInProgress}
               />
-
             </label>
-            <Field label="Ghi chú" value={notes} onChange={setNotes} disabled={transferInProgress} />
-              <p className="text-xs text-slate-500 sm:col-span-2">
-                Máy chủ xác nhận booking thuộc chi nhánh và khách hàng đã chọn.
-              </p>
+
+            <label className="block">
+              <span className={labelClass}>Ghi chú</span>
+              <input
+                className={inputClass}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Ghi chú đơn hàng..."
+                disabled={transferInProgress}
+              />
+            </label>
+
+            <p className="text-[11px] text-slate-500 sm:col-span-2">
+              Máy chủ xác nhận booking thuộc chi nhánh và khách hàng đã chọn.
+            </p>
           </div>
-          </details>
-          {completedOrder && (
-            <div className="flex flex-wrap gap-2 rounded-xl bg-emerald-50 p-3">
-              <div className="w-full text-sm text-emerald-950" role="status" aria-live="polite">
+        </details>
+
+        {completedOrder && (
+          <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5">
+            <div className="flex items-start gap-2.5 text-sm text-emerald-950" role="status" aria-live="polite">
+              <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+              <div className="min-w-0 space-y-0.5">
                 <p className="font-bold">
                   Thanh toán hoàn tất · {completedOrder.orderCode}
                   {completedOrderBranchId !== branchId && ` · Chi nhánh ${completedOrderBranchId}`}
                 </p>
-                <p className="mt-1">Tổng tiền do máy chủ xác nhận: <strong>{amount(completedOrder.totalAmount)}</strong></p>
-                <p>Đã thanh toán: {amount(completedOrder.paidAmount)} · {completedOrder.paymentMethodCode}</p>
-                {completedChange !== null && <p>Tiền thừa: {amount(completedChange)}</p>}
+                <p className="text-xs">
+                  Tổng tiền: <strong>{amount(completedOrder.totalAmount)}</strong> ·{' '}
+                  {formatSalesPaymentMethod(completedOrder.paymentMethodCode)}
+                </p>
+                {completedChange !== null && (
+                  <p className="text-xs">
+                    Tiền thừa: <strong>{amount(completedChange)}</strong>
+                  </p>
+                )}
               </div>
-              {completedOrder.invoiceId ? (
-                <>
-                  {hasPermission(P.SALES_INVOICE_VIEW) && <Button size="sm" variant="outline" onClick={() => void openInvoice(completedOrder.invoiceId!, 'preview')}>
-                    <Printer className="size-4" /> Xem hóa đơn
-                  </Button>}
-                  {hasPermission(P.SALES_INVOICE_PRINT) && <Button size="sm" variant="outline" onClick={() => void openInvoice(completedOrder.invoiceId!, 'download')}>
-                    <Download className="size-4" /> Tải PDF
-                  </Button>}
-                  {hasPermission(P.SALES_INVOICE_PRINT) && <Button size="sm" onClick={() => void openInvoice(completedOrder.invoiceId!, 'print')}>
-                    <Printer className="size-4" /> In hóa đơn
-                  </Button>}
-                </>
-              ) : <p className="text-sm text-amber-800">Đơn hàng đã hoàn tất nhưng chưa có mã hóa đơn để in.</p>}
             </div>
-          )}
-          {invoicePreviewUrl && (
-            <section aria-label="Xem trước PDF hóa đơn" className="space-y-2">
-              <h3 className="font-bold text-slate-800">Xem trước hóa đơn</h3>
-              <iframe title="Xem trước PDF hóa đơn" src={invoicePreviewUrl} className="h-[55vh] min-h-80 w-full rounded-lg border border-slate-200" />
-            </section>
-          )}
-        </CardBody>
-      </Card>
-    </div>
-  );
-};
 
-const OrdersPanel = ({
-  branchId,
-  canViewOrders,
-  canViewReport,
-}: {
-  branchId: string;
-  canViewOrders: boolean;
-  canViewReport: boolean;
-}) => {
-  const { hasPermission } = useAuthorization();
-  const today = new Date().toISOString().slice(0, 10);
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
-  const [paymentMethodCode, setPaymentMethodCode] = useState('');
-  const ordersQuery = useQuery({
-    refetchOnMount: 'always',
-    queryKey: [...queryKeys.orders(branchId), paymentMethodCode],
-    queryFn: () => posSalesApi.getOrders(branchId, paymentMethodCode || undefined),
-    enabled: canViewOrders,
-  });
-  const reportQuery = useQuery({
-    refetchOnMount: 'always',
-    queryKey: queryKeys.report(branchId, from, to),
-    queryFn: () => posSalesApi.getReport(branchId, from, to),
-    enabled: canViewReport,
-  });
-  const openInvoice = async (invoiceId: string, download: boolean) => {
-    const popup = download ? null : window.open('about:blank', '_blank');
-    if (popup) popup.opener = null;
-    try {
-      const blob = await posSalesApi.getInvoicePdf(branchId, invoiceId, download);
-      const url = URL.createObjectURL(blob);
-      if (download) {
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = `invoice-${invoiceId}.pdf`;
-        anchor.click();
-      } else if (popup) {
-        popup.location.href = url;
-      } else {
-        throw new Error('Cho phép mở cửa sổ mới để xem hóa đơn.');
-      }
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (error) {
-      popup?.close();
-      notifyError(error);
-    }
-  };
-
-  if (ordersQuery.isError || (canViewReport && reportQuery.isError)) {
-    const error = ordersQuery.error ?? reportQuery.error ?? new Error();
-    return (
-      <ErrorPanel
-        error={error}
-        retry={() => {
-          if (canViewOrders) void ordersQuery.refetch();
-          if (canViewReport) void reportQuery.refetch();
-        }}
-      />
-    );
-  }
-  const report = reportQuery.data;
-
-  return (
-    <div className="space-y-4">
-      {canViewReport && <Card>
-        <CardBody>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-extrabold">Báo cáo bán hàng</h2>
-              <p className="text-sm text-slate-500">Tổng hợp theo ngày UTC; khoảng ngày bao gồm cả hai đầu.</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Field label="Từ ngày" value={from} onChange={setFrom} type="date" />
-              <Field label="Đến ngày" value={to} onChange={setTo} type="date" />
-            </div>
-          </div>
-          {report && (
-            <>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {[
-                  ['Đơn hoàn tất', String(report.completedOrderCount)],
-                  ['Doanh số', amount(report.grossSales)],
-                  ['Đã hoàn', amount(report.refunds)],
-                  ['Doanh số thuần', amount(report.netSales)],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-slate-50 p-4">
-                    <p className="text-sm text-slate-500">{label}</p>
-                    <p className="mt-1 text-xl font-black text-slate-900">{value}</p>
-                  </div>
-                ))}
+            {completedOrder.invoiceId ? (
+              <div className="flex flex-wrap gap-2">
+                {hasPermission(P.SALES_INVOICE_VIEW) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 rounded-xl bg-white"
+                    onClick={() => void openInvoice(completedOrder.invoiceId!, 'preview')}
+                  >
+                    <Printer aria-hidden className="size-3.5" />
+                    <span>Xem hóa đơn</span>
+                  </Button>
+                )}
+                {hasPermission(P.SALES_INVOICE_PRINT) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 rounded-xl bg-white"
+                    onClick={() => void openInvoice(completedOrder.invoiceId!, 'download')}
+                  >
+                    <Download aria-hidden className="size-3.5" />
+                    <span>Tải PDF</span>
+                  </Button>
+                )}
+                {hasPermission(P.SALES_INVOICE_PRINT) && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="h-9 rounded-xl"
+                    onClick={() => void openInvoice(completedOrder.invoiceId!, 'print')}
+                  >
+                    <Printer aria-hidden className="size-3.5" />
+                    <span>In hóa đơn</span>
+                  </Button>
+                )}
               </div>
-              <div className="mt-5 grid gap-5 lg:grid-cols-2">
-                <div>
-                  <h3 className="mb-2 font-bold">Theo ngày</h3>
-                  {report.dailySales.map((day) => (
-                    <div key={day.date} className="flex justify-between border-b py-2 text-sm">
-                      <span>{day.date} · {day.orderCount} đơn</span>
-                      <span className="font-semibold">{amount(day.grossSales - day.refunds)}</span>
-                    </div>
-                  ))}
-                </div>
-                <div>
-                  <h3 className="mb-2 font-bold">Sản phẩm bán chạy</h3>
-                  {report.topProducts.map((product) => (
-                    <div key={product.productId} className="flex justify-between gap-3 border-b py-2 text-sm">
-                      <span className="truncate">{product.productName} · {product.quantitySold}</span>
-                      <span className="shrink-0 font-semibold">{amount(product.grossSales)}</span>
-                    </div>
-                  ))}
-                  {report.topProducts.length === 0 && <EmptyPanel>Không có dữ liệu trong kỳ.</EmptyPanel>}
-                </div>
-              </div>
-            </>
-          )}
-          {reportQuery.isLoading && <EmptyPanel>Đang tải báo cáo...</EmptyPanel>}
-        </CardBody>
-      </Card>}
-
-      {canViewOrders && <Card>
-        <CardBody>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold">
-              <ClipboardList className="size-5 text-emerald-700" /> Đơn hàng gần đây
-            </h2>
-            <label className="w-full sm:w-80">
-              <span className={labelClass}>Phương thức thanh toán</span>
-              <select className={inputClass} value={paymentMethodCode} onChange={(event) => setPaymentMethodCode(event.target.value)}>
-                <option value="">Tất cả phương thức</option>
-                {Object.entries(salesPaymentMethods).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="py-3">Mã đơn</th><th>Thời gian</th><th>Khách hàng</th>
-                  <th>Trạng thái</th><th>Phương thức thanh toán</th><th className="text-right">Tổng tiền</th><th className="text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {(ordersQuery.data?.items ?? []).map((order) => (
-                  <tr key={order.id}>
-                    <td className="py-3 font-bold">{order.orderCode}</td>
-                    <td>{new Date(order.createdAt).toLocaleString('vi-VN')}</td>
-                    <td>{order.customerName || 'Khách lẻ'}</td>
-                    <td>{order.status}</td>
-                    <td>{formatSalesPaymentMethod(order.paymentMethodCode)}</td>
-                    <td className="text-right font-semibold">{amount(order.totalAmount)}</td>
-                    <td>
-                      <div className="flex justify-end gap-2">
-                        {order.invoiceId && (
-                          <>
-                            {hasPermission(P.SALES_INVOICE_VIEW) && <Button
-                              size="sm"
-                              variant="outline"
-                              aria-label="Xem hóa đơn"
-                              onClick={() => void openInvoice(order.invoiceId!, false)}
-                            >
-                              <Printer className="size-4" />
-                            </Button>}
-                            {hasPermission(P.SALES_INVOICE_PRINT) && <Button
-                              size="sm"
-                              variant="outline"
-                              aria-label="Tải hóa đơn"
-                              onClick={() => void openInvoice(order.invoiceId!, true)}
-                            >
-                              <Download className="size-4" />
-                            </Button>}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {ordersQuery.isLoading && <EmptyPanel>Đang tải đơn hàng...</EmptyPanel>}
-            {!ordersQuery.isLoading && ordersQuery.data?.items.length === 0 && (
-              <EmptyPanel>{paymentMethodCode ? 'Không có đơn hàng theo phương thức đã chọn.' : 'Chưa có đơn hàng.'}</EmptyPanel>
+            ) : (
+              <p className="text-xs text-amber-800">
+                Đơn hàng đã hoàn tất nhưng chưa có mã hóa đơn để in.
+              </p>
             )}
           </div>
-        </CardBody>
-      </Card>}
+        )}
+
+        {invoicePreviewUrl && (
+          <section aria-label="Xem trước PDF hóa đơn" className="space-y-2">
+            <h3 className="text-sm font-bold text-slate-800">Xem trước hóa đơn</h3>
+            <iframe
+              title="Xem trước PDF hóa đơn"
+              src={invoicePreviewUrl}
+              className="h-[55vh] min-h-80 w-full rounded-xl border border-slate-200"
+            />
+          </section>
+        )}
+      </aside>
     </div>
   );
 };

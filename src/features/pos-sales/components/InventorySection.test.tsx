@@ -82,6 +82,7 @@ function renderWithClient() {
 }
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   mock.getInventory.mockReset().mockResolvedValue(sampleInventory);
   mock.getInventoryCategories.mockReset().mockResolvedValue([{ id: 'c1', name: 'Nước uống' }]);
   mock.adjustInventory.mockReset().mockResolvedValue({});
@@ -138,5 +139,32 @@ it('updates reorder level through the reorder modal', async () => {
 
   await waitFor(() =>
     expect(mock.setReorderLevel).toHaveBeenCalledWith('branch-1', 'p1', 15),
+  );
+});
+
+it('filters inventory using category and status Radix Select dropdowns', async () => {
+  renderWithClient();
+  await screen.findAllByText('Nước suối Aquafina');
+
+  const categoryTrigger = screen.getByRole('combobox', { name: 'Danh mục' });
+  fireEvent.keyDown(categoryTrigger, { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Nước uống' }));
+
+  await waitFor(() =>
+    expect(mock.getInventory).toHaveBeenLastCalledWith(
+      'branch-1',
+      expect.objectContaining({ categoryId: 'c1', page: 1 }),
+    ),
+  );
+
+  const statusTrigger = screen.getByRole('combobox', { name: 'Trạng thái tồn kho' });
+  fireEvent.keyDown(statusTrigger, { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Hết hàng' }));
+
+  await waitFor(() =>
+    expect(mock.getInventory).toHaveBeenLastCalledWith(
+      'branch-1',
+      expect.objectContaining({ stockStatus: 'OUT_OF_STOCK', page: 1 }),
+    ),
   );
 });

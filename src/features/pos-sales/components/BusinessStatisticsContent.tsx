@@ -1,10 +1,11 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowUpDown, CreditCard, Search, Tags } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { StatisticsMetrics, StatisticsPanel, StatisticsTable } from './BusinessStatisticsLayout';
+import { StatisticsMetrics, StatisticsPanel, StatisticsSelect, StatisticsTable } from './BusinessStatisticsLayout';
 import { ExpensePanel } from './BusinessExpensePanel';
 import {
   buildDailySeries, expenseCategories, formatDate, formatMoney, formatNumber, formatPercent, percent,
@@ -73,9 +74,16 @@ const DetailDialog = ({ detail, branchId, onClose }: { detail: Detail; branchId?
           </DialogDescription>
         </DialogHeader>
         {detail.type === 'booking' && (
-          <input aria-label="Tìm lượt đặt sân" placeholder="Tìm theo mã đặt sân, khách hàng, sân hoặc trạng thái"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={keyword}
-            onChange={(event) => setKeyword(event.target.value)} />
+          <div className="relative">
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              aria-label="Tìm lượt đặt sân"
+              placeholder="Tìm theo mã đặt sân, khách hàng, sân hoặc trạng thái"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+          </div>
         )}
         {request.isPending && <p role="status" className="text-sm text-slate-600">Đang tải chi tiết…</p>}
         {request.isError && <div role="alert" className="flex items-center justify-between gap-3 text-sm text-red-700">
@@ -261,18 +269,21 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
           ['Số giờ đã đặt', hours(bookedHours)], ['Doanh thu đặt sân', money(finance.bookingRevenue)],
         ]} />
         <StatisticsPanel title="Đặt sân theo ngày">
-          <label className="mb-4 grid max-w-xs gap-1 text-sm font-medium">
-            Sắp xếp theo ngày
-            <select className="rounded-lg border border-slate-300 px-3 py-2" value={bookingDateOrder}
-              onChange={(event) => setBookingDateOrder(event.target.value)}>
-              <option value="newest">Mới nhất trước</option>
-              <option value="oldest">Cũ nhất trước</option>
-            </select>
-          </label>
+          <StatisticsSelect
+            label="Sắp xếp theo ngày"
+            icon={ArrowUpDown}
+            value={bookingDateOrder}
+            onChange={setBookingDateOrder}
+            options={[
+              { value: 'newest', label: 'Mới nhất trước' },
+              { value: 'oldest', label: 'Cũ nhất trước' },
+            ]}
+            className="mb-4 max-w-xs"
+          />
           <StatisticsTable columns={['Ngày sử dụng sân', 'Tổng lượt đặt', 'Tổng giờ đặt', 'Doanh thu', 'Thao tác']}
             rows={bookingRows.map((row) => ({ key: row.date,
               cells: [formatDate(row.date), formatNumber(row.bookingCount), hours(row.bookedHours), money(row.bookingRevenue),
-                <Button size="sm" variant="outline" aria-label={'Xem chi tiết đặt sân ngày ' + formatDate(row.date)}
+                <Button size="sm" variant="outline" className="rounded-lg" aria-label={'Xem chi tiết đặt sân ngày ' + formatDate(row.date)}
                   onClick={() => setDetail({ type: 'booking', date: row.date })}>Xem chi tiết</Button>] }))} />
         </StatisticsPanel>
       </>}
@@ -286,33 +297,42 @@ export const BusinessStatisticsContent = ({ data, range, tab, branches, scopeLab
         <StatisticsPanel title="Bán hàng theo ngày và sản phẩm">
           <p className="mb-3 text-sm text-slate-600">Doanh thu theo sản phẩm tính từ số lượng và đơn giá. KPI doanh thu lấy số tiền POS thực thu sau hoàn tiền.</p>
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
-            <label className="grid gap-1 text-sm font-medium">
-              Phương thức thanh toán
-              <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={salesPayment} onChange={(event) => setSalesPayment(event.target.value)}>
-                <option value="">Tất cả phương thức</option>
-                {Object.entries(salesPaymentMethods).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm font-medium">
-              Danh mục
-              <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={salesCategory} onChange={(event) => setSalesCategory(event.target.value)}>
-                <option value="">Tất cả danh mục</option>
-                {salesCategories.map((category) => <option key={category} value={category}>{category}</option>)}
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm font-medium">
-              Sắp xếp theo ngày
-              <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={salesDateOrder} onChange={(event) => setSalesDateOrder(event.target.value)}>
-                <option value="newest">Mới nhất trước</option>
-                <option value="oldest">Cũ nhất trước</option>
-              </select>
-            </label>
+            <StatisticsSelect
+              label="Phương thức thanh toán"
+              icon={CreditCard}
+              value={salesPayment || '__all__'}
+              onChange={(value) => setSalesPayment(value === '__all__' ? '' : value)}
+              options={[
+                { value: '__all__', label: 'Tất cả phương thức' },
+                ...Object.entries(salesPaymentMethods).map(([code, label]) => ({ value: code, label })),
+              ]}
+            />
+            <StatisticsSelect
+              label="Danh mục"
+              icon={Tags}
+              value={salesCategory || '__all__'}
+              onChange={(value) => setSalesCategory(value === '__all__' ? '' : value)}
+              options={[
+                { value: '__all__', label: 'Tất cả danh mục' },
+                ...salesCategories.filter(Boolean).map((category) => ({ value: category, label: category })),
+              ]}
+            />
+            <StatisticsSelect
+              label="Sắp xếp theo ngày"
+              icon={ArrowUpDown}
+              value={salesDateOrder}
+              onChange={setSalesDateOrder}
+              options={[
+                { value: 'newest', label: 'Mới nhất trước' },
+                { value: 'oldest', label: 'Cũ nhất trước' },
+              ]}
+            />
           </div>
           <StatisticsTable columns={['Ngày', 'Danh mục', 'Sản phẩm', 'Đơn vị', 'Phương thức thanh toán', 'Số lượng bán', 'Doanh thu', 'Thao tác']}
             empty="Không có dữ liệu bán hàng phù hợp."
             rows={salesRows.map(([key, row]) => ({ key, cells: [formatDate(row.date), row.category, row.productName, row.unit,
               formatSalesPaymentMethod(row.paymentMethodCode), formatNumber(row.quantity), money(row.revenue),
-              <Button size="sm" variant="outline" aria-label={'Xem chi tiết bán ' + row.productName + ' ngày ' + formatDate(row.date)}
+              <Button size="sm" variant="outline" className="rounded-lg" aria-label={'Xem chi tiết bán ' + row.productName + ' ngày ' + formatDate(row.date)}
                 onClick={() => setDetail({ type: 'sales', date: row.date, productId: row.productId, name: row.productName, paymentMethodCode: row.paymentMethodCode })}>Xem chi tiết</Button>] }))} />
         </StatisticsPanel>
       </>}

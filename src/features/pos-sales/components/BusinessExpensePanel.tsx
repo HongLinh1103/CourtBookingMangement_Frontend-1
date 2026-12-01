@@ -1,16 +1,20 @@
-﻿import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-import { Plus } from 'lucide-react';
+import { Building2, FolderKanban, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { StatisticsMetrics, StatisticsPanel, StatisticsTable } from './BusinessStatisticsLayout';
+import { PosDatePicker } from './PosDatePicker';
+import { StatisticsMetrics, StatisticsPanel, StatisticsSelect, StatisticsTable } from './BusinessStatisticsLayout';
 import {
   expenseCategories, formatDate, formatMoney, getPresetRange, statisticsApi, sum,
   type BusinessExpense, type DateRange, type ExpenseCategory, type StatisticsBranch,
 } from '../business-statistics';
 
-const fieldClass = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
+const inputClass =
+  'mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400';
+const textareaClass =
+  'mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400';
 type ExpenseAction = { mode: 'create' } | { mode: 'view' | 'edit' | 'delete'; expense: BusinessExpense };
 
 export const ExpensePanel = ({ expenses, branches, range, onExpenseSaved }: {
@@ -29,23 +33,28 @@ export const ExpensePanel = ({ expenses, branches, range, onExpenseSaved }: {
       ['Chi phí điện, nước', formatMoney(utilities)], ['Chi phí khác', formatMoney(operating - payroll - utilities)],
     ]} />
     <StatisticsPanel title="Chi phí vận hành" action={
-      <Button onClick={() => setAction({ mode: 'create' })}><Plus className="size-4" aria-hidden /> Thêm chi phí</Button>
+      <Button className="rounded-xl" onClick={() => setAction({ mode: 'create' })}><Plus className="size-4" aria-hidden /> Thêm chi phí</Button>
     }>
-      <label className="mb-4 block max-w-xs text-sm font-medium">
-        Loại chi phí
-        <select className={fieldClass} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-          <option value="">Tất cả loại chi phí</option>
-          {Object.entries(expenseCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
+      <StatisticsSelect
+        label="Loại chi phí"
+        ariaLabel="Lọc loại chi phí"
+        icon={FolderKanban}
+        value={categoryFilter || '__all__'}
+        onChange={(value) => setCategoryFilter(value === '__all__' ? '' : value)}
+        options={[
+          { value: '__all__', label: 'Tất cả loại chi phí' },
+          ...Object.entries(expenseCategories).map(([id, label]) => ({ value: id, label })),
+        ]}
+        className="mb-4 max-w-xs"
+      />
       <StatisticsTable showEmptyTable empty="Không có khoản chi phù hợp." columns={['Ngày phát sinh', 'Chi nhánh', 'Loại chi phí', 'Số tiền', 'Nội dung', 'Ghi chú', 'Thao tác']}
         rows={visibleExpenses.map((expense) => ({ key: expense.id, cells: [
           formatDate(expense.date), names.get(expense.branchId) ?? '—', expenseCategories[expense.category],
           formatMoney(expense.amount), expense.title, expense.notes || '—',
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setAction({ mode: 'view', expense })}>Xem</Button>
-            <Button variant="outline" size="sm" onClick={() => setAction({ mode: 'edit', expense })}>Sửa</Button>
-            <Button variant="outline" size="sm" onClick={() => setAction({ mode: 'delete', expense })}>Xóa</Button>
+          <div className="flex justify-end gap-1.5">
+            <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setAction({ mode: 'view', expense })}>Xem</Button>
+            <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setAction({ mode: 'edit', expense })}>Sửa</Button>
+            <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setAction({ mode: 'delete', expense })}>Xóa</Button>
           </div>,
         ] }))} />
     </StatisticsPanel>
@@ -82,6 +91,7 @@ const ExpenseDialog = ({ action, branches, range, onExpenseSaved, onClose }: {
     if (!mutation.isPending && (action.mode === 'delete' || title.trim())) mutation.mutate();
   };
   const readOnly = action.mode === 'view';
+  const fieldsDisabled = mutation.isPending || readOnly;
   const labels = { create: 'Thêm chi phí', view: 'Chi tiết chi phí', edit: 'Sửa chi phí', delete: 'Xóa chi phí' };
 
   return <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose(); }}>
@@ -93,38 +103,58 @@ const ExpenseDialog = ({ action, branches, range, onExpenseSaved, onClose }: {
           : 'Chi phí vận hành được ghi nhận theo ngày phát sinh và chi nhánh.'}</DialogDescription>
       </DialogHeader>
       <form className="space-y-4" onSubmit={submit}>
-        {action.mode !== 'delete' && <fieldset disabled={mutation.isPending || readOnly}
-          className="grid gap-3 text-sm font-medium text-slate-700 sm:grid-cols-2">
-          <label>Ngày phát sinh
-            <input className={fieldClass} type="date" min="0001-01-02" max="9998-12-31" required value={date} onChange={(event) => setDate(event.target.value)} />
-          </label>
-          <label>Chi nhánh
-            <select className={fieldClass} required value={branchId} onChange={(event) => setBranchId(event.target.value)}>
-              {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-            </select>
-          </label>
-          <label>Loại chi phí
-            <select className={fieldClass} value={category} onChange={(event) => setCategory(event.target.value as ExpenseCategory)}>
-              {Object.entries(expenseCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>
-          <label>Số tiền (VND)
-            <input className={fieldClass} type="number" min="0.01" max="999999999999.99" step="0.01" required
+        {action.mode !== 'delete' && <fieldset disabled={fieldsDisabled}
+          className="grid gap-3.5 text-sm font-medium text-slate-700 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ngày phát sinh</span>
+            <PosDatePicker
+              ariaLabel="Ngày phát sinh"
+              align="left"
+              value={date}
+              minDate="0001-01-02"
+              maxDate="9998-12-31"
+              disabled={fieldsDisabled}
+              onChange={setDate}
+            />
+          </div>
+          <StatisticsSelect
+            label="Chi nhánh"
+            icon={Building2}
+            value={branchId || '__none__'}
+            onChange={(value) => setBranchId(value === '__none__' ? '' : value)}
+            disabled={fieldsDisabled || branches.length === 0}
+            options={branches.length > 0
+              ? branches.map((branch) => ({ value: branch.id, label: branch.name }))
+              : [{ value: '__none__', label: 'Chưa có chi nhánh' }]}
+          />
+          <StatisticsSelect
+            label="Loại chi phí"
+            icon={FolderKanban}
+            value={category}
+            onChange={(value) => setCategory(value as ExpenseCategory)}
+            disabled={fieldsDisabled}
+            options={Object.entries(expenseCategories).map(([id, label]) => ({ value: id, label }))}
+          />
+          <label className="grid gap-0.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Số tiền (VND)</span>
+            <input className={inputClass} type="number" min="0.01" max="999999999999.99" step="0.01" required
               value={amount} onChange={(event) => setAmount(event.target.value)} />
           </label>
-          <label className="sm:col-span-2">Nội dung
-            <input className={fieldClass} required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
+          <label className="grid gap-0.5 sm:col-span-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nội dung</span>
+            <input className={inputClass} required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
           </label>
-          <label className="sm:col-span-2">Ghi chú
-            <textarea className={fieldClass} maxLength={1000} rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
+          <label className="grid gap-0.5 sm:col-span-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ghi chú</span>
+            <textarea className={textareaClass} maxLength={1000} rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
           </label>
         </fieldset>}
         {mutation.isError && <p role="alert" className="text-sm text-red-700">
           {action.mode === 'delete' ? 'Không xóa được khoản chi.' : 'Không lưu được khoản chi. Hãy kiểm tra dữ liệu và quyền truy cập chi nhánh.'}
         </p>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onClose}>{readOnly ? 'Đóng' : 'Hủy'}</Button>
-          {!readOnly && <Button type="submit" variant={action.mode === 'delete' ? 'danger' : 'primary'}
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <Button type="button" variant="outline" className="rounded-xl" disabled={mutation.isPending} onClick={onClose}>{readOnly ? 'Đóng' : 'Hủy'}</Button>
+          {!readOnly && <Button type="submit" className="rounded-xl" variant={action.mode === 'delete' ? 'danger' : 'primary'}
             disabled={mutation.isPending || (action.mode !== 'delete' && (!title.trim() || !branchId))}>
             {mutation.isPending ? 'Đang xử lý…' : action.mode === 'delete' ? 'Xóa chi phí' : 'Lưu chi phí'}
           </Button>}

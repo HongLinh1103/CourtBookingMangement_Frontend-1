@@ -302,10 +302,17 @@ export const posSalesApi = {
     return dataOf(response);
   },
 
-  async getOrders(branchId: string, paymentMethodCode?: string) {
+  async getOrders(
+    branchId: string,
+    options?: string | { paymentMethodCode?: string; page?: number; pageSize?: number },
+  ) {
+    const params =
+      typeof options === 'string'
+        ? { page: 1, pageSize: 10, paymentMethodCode: options }
+        : { page: 1, pageSize: 10, ...options };
     const response = await http.get<SuccessEnvelope<SalesOrderListItem[]>>(
       `/branches/${branchId}/sales/orders`,
-      { params: { page: 1, pageSize: 50, paymentMethodCode } },
+      { params },
     );
     return pagedOf(response);
   },
