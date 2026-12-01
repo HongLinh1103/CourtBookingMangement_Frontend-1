@@ -61,6 +61,7 @@ const queryKeys = {
   products: ['pos-sales', 'management', 'catalog-products'] as const,
   branchProducts: (branchId: string) => ['pos-sales', 'management', 'branch-products', branchId] as const,
   inventory: (branchId: string) => ['pos-sales', 'management', 'inventory', branchId] as const,
+  productSuppliers: (branchId: string) => ['pos-sales', 'management', 'product-suppliers', branchId] as const,
   movements: (branchId: string, filter: object) => ['pos-sales', 'management', 'movements', branchId, filter] as const,
   receipts: (branchId: string) => ['pos-sales', 'management', 'receipts', branchId] as const,
   receipt: (branchId: string, receiptId: string) => ['pos-sales', 'management', 'receipt', branchId, receiptId] as const,
@@ -80,7 +81,8 @@ const invalidateCatalogViews = () =>
 
 const invalidateInventoryViews = (branchId: string) =>
   Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'inventory', branchId] }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.productSuppliers(branchId) }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.inventory(branchId) }),
     queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'receipts', branchId] }),
     queryClient.invalidateQueries({ queryKey: ['pos-sales', 'management', 'movements', branchId] }),
     queryClient.invalidateQueries({ queryKey: ['pos-sales', 'inventory', branchId] }),
@@ -388,6 +390,11 @@ const ProductsPage = ({ branchId }: { branchId: string }) => {
     queryFn: () => loadInventory((page) => posSalesApi.getInventory(branchId, { page })),
     enabled: !!branchId && canViewInventory,
   });
+  const suppliersQuery = useQuery({
+    queryKey: queryKeys.productSuppliers(branchId),
+    queryFn: () => posSalesApi.getProductSuppliers(branchId),
+    enabled: Boolean(branchId) && canViewInventory,
+  });
   const stockByProduct = new Map(balances.data?.map((item) => [item.productId, item.quantityOnHand]));
   const canCreate = useCan(P.PRODUCT_CREATE);
   const canUpdate = useCan(P.PRODUCT_UPDATE);
@@ -408,18 +415,19 @@ const ProductsPage = ({ branchId }: { branchId: string }) => {
   const [categoryId, setCategoryId] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [supplierName, setSupplierName] = useState<string>();
   const [unit, setUnit] = useState('cái');
   const [cost, setCost] = useState('');
   const [price, setPrice] = useState('');
   const [trackInventory, setTrackInventory] = useState(true);
   const [active, setActive] = useState(true);
-  const reset = () => { setEditing(null); setCategoryId(''); setName(''); setDescription(''); setUnit('cái'); setCost(''); setPrice(''); setTrackInventory(true); setActive(true); };
+  const reset = () => { setEditing(null); setCategoryId(''); setName(''); setDescription(''); setSupplierName(undefined); setUnit('cái'); setCost(''); setPrice(''); setTrackInventory(true); setActive(true); };
   const save = useMutation({
     mutationFn: () => {
       const input = {
         categoryId, sku: editing?.sku ?? `SP-${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`,
         barcode: editing?.barcode ?? undefined, name, description: description || undefined, unit,
-        defaultCostPrice: cost ? Number(cost) : undefined, defaultSellingPrice: Number(price), trackInventory, isActive: active,
+        supplierName, defaultCostPrice: cost ? Number(cost) : undefined, defaultSellingPrice: Number(price), trackInventory, isActive: active,
       };
       return editing ? posSalesApi.updateProduct(editing.id, input) : posSalesApi.createProduct(input);
     },
@@ -443,6 +451,7 @@ const ProductsPage = ({ branchId }: { branchId: string }) => {
   const onSubmit = (event: FormEvent) => { event.preventDefault(); save.mutate(); };
   const startEdit = (product: Product) => {
     setFormOpen(true); setEditing(product); setCategoryId(product.categoryId);
+    setSupplierName(undefined);
     setName(product.name); setDescription(product.description ?? ''); setUnit(product.unit);
     setCost(product.defaultCostPrice === null ? '' : String(product.defaultCostPrice));
     setPrice(String(product.defaultSellingPrice)); setTrackInventory(product.trackInventory); setActive(product.isActive);
@@ -464,18 +473,20 @@ const ProductsPage = ({ branchId }: { branchId: string }) => {
             onChange={(id) => { setCategoryFilter(id); setPage(1); }} />
         </div>
         {balances.isError && <ErrorPanel error={balances.error} retry={() => void balances.refetch()} />}
+        {suppliersQuery.isError && <ErrorPanel error={suppliersQuery.error} retry={() => void suppliersQuery.refetch()} />}
         {productsQuery.isLoading || categoriesQuery.isLoading ? <p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải sản phẩm...</p>
           : productsQuery.isError ? <ErrorPanel error={productsQuery.error} retry={() => void productsQuery.refetch()} />
             : categoriesQuery.isError ? <ErrorPanel error={categoriesQuery.error} retry={() => void categoriesQuery.refetch()} />
               : productsQuery.data?.items.length ? (
-                <Table><thead><tr><TableHead>Mã sản phẩm</TableHead><TableHead>Tên sản phẩm</TableHead><TableHead>Danh mục</TableHead><TableHead>Đơn vị</TableHead><TableHead>Giá nhập</TableHead><TableHead>Giá bán</TableHead><TableHead>Tồn kho</TableHead><TableHead>Trạng thái</TableHead><TableHead>Thao tác</TableHead></tr></thead>
+                <Table><thead><tr><TableHead>Mã sản phẩm</TableHead><TableHead>Tên sản phẩm</TableHead><TableHead>Danh mục</TableHead><TableHead>Đơn vị</TableHead><TableHead>Giá nhập</TableHead><TableHead>Giá bán</TableHead><TableHead>Tồn kho</TableHead><TableHead>Nhà cung cấp</TableHead><TableHead>Trạng thái</TableHead><TableHead>Thao tác</TableHead></tr></thead>
                   <tbody>{productsQuery.data.items.map((product) => <tr key={product.id}>
                     <TableCell><span className="font-semibold">{product.productCode}</span></TableCell>
                     <TableCell>{product.name}</TableCell>
                     <TableCell>{product.categoryName}</TableCell><TableCell>{product.unit}</TableCell>
                     <TableCell>{product.defaultCostPrice == null ? '—' : amount(product.defaultCostPrice)}</TableCell>
                     <TableCell>{amount(product.defaultSellingPrice)}</TableCell>
-                    <TableCell>{stockByProduct.get(product.id) ?? '—'}</TableCell><TableCell>{product.isActive ? 'Hoạt động' : 'Đã ngưng'}</TableCell>
+                    <TableCell>{stockByProduct.get(product.id) ?? '—'}</TableCell>
+                    <TableCell>{product.supplierName ?? suppliersQuery.data?.[product.id] ?? '—'}</TableCell><TableCell>{product.isActive ? 'Hoạt động' : 'Đã ngưng'}</TableCell>
                     <TableCell><div className="flex gap-2">{canUpdate && <Button size="sm" variant="outline" onClick={() => startEdit(product)}>Sửa</Button>}{canDeactivate && product.isActive && <Button size="sm" variant="outline" onClick={() => setToDeactivate(product)}>Ngừng</Button>}</div></TableCell>
                   </tr>)}</tbody>
                 </Table>
@@ -493,6 +504,12 @@ const ProductsPage = ({ branchId }: { branchId: string }) => {
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={onSubmit}>
           <label className="block"><span className={labelClass}>Danh mục</span><select className={inputClass} value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required><option value="">Chọn danh mục</option>{categoriesQuery.data?.filter((category) => category.isActive).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
           <Field label="Tên sản phẩm" value={name} onChange={setName} required />
+          <label className="block">
+            <span className={labelClass}>Nhà cung cấp</span>
+            <input className={inputClass} maxLength={200}
+              value={supplierName ?? (editing ? editing.supplierName ?? suppliersQuery.data?.[editing.id] : undefined) ?? ''}
+              onChange={(event) => setSupplierName(event.target.value)} />
+          </label>
           <Field label="Đơn vị" value={unit} onChange={setUnit} required />
           <Field label="Giá nhập" type="number" value={cost} onChange={setCost} min={0} step={0.01} />
           <Field label="Giá bán" type="number" value={price} onChange={setPrice} min={0} step={0.01} required />
@@ -679,10 +696,17 @@ const ReceiptEditorPage = ({ branchId }: { branchId: string }) => {
   const { receiptId } = useParams();
   const navigate = useNavigate();
   const canPost = useCan(P.INVENTORY_POST_RECEIPT);
+  const canViewInventory = useCan(P.INVENTORY_VIEW);
   const isEdit = Boolean(receiptId && receiptId !== 'new');
   const productsQuery = useQuery({
     queryKey: [...queryKeys.branchProducts(branchId), 'receipt'],
     queryFn: () => posSalesApi.getBranchProducts(branchId, false, true),
+    enabled: !isEdit,
+  });
+  const suppliersQuery = useQuery({
+    queryKey: queryKeys.productSuppliers(branchId),
+    queryFn: () => posSalesApi.getProductSuppliers(branchId),
+    enabled: !isEdit && canViewInventory && Boolean(branchId),
   });
   const receiptProducts = productsQuery.data ?? [];
   const receiptCategories = [...new Map(receiptProducts.map((product) => [product.categoryId, product.categoryName]))]
@@ -692,27 +716,36 @@ const ReceiptEditorPage = ({ branchId }: { branchId: string }) => {
     queryFn: () => posSalesApi.getReceipt(branchId, receiptId!),
     enabled: isEdit,
   });
-  const [supplierName, setSupplierName] = useState('');
+  const [supplierOverride, setSupplierOverride] = useState<string>();
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState<ReceiptLine[]>([{ productId: '', quantity: '1', unitCost: null }]);
+  const selectedSuppliers = [...new Set(items.flatMap((item) => {
+    const product = receiptProducts.find((candidate) => candidate.productId === item.productId);
+    const supplier = product?.supplierName ?? suppliersQuery.data?.[item.productId];
+    return supplier ? [supplier] : [];
+  }))];
+  const supplierName = isEdit
+    ? receiptQuery.data?.supplierName ?? ''
+    : supplierOverride ?? (selectedSuppliers.length === 1 ? selectedSuppliers[0] : '');
   const loadedReceiptId = receiptQuery.data?.id;
   useEffect(() => {
     if (!receiptQuery.data || receiptQuery.data.id !== loadedReceiptId) return;
-    setSupplierName(receiptQuery.data.supplierName ?? '');
     setNotes(receiptQuery.data.notes ?? '');
     setItems(receiptQuery.data.items?.map((item) => ({ productId: item.productId, quantity: String(item.quantity), unitCost: String(item.unitCost) })) ?? []);
   }, [loadedReceiptId, receiptQuery.data]);
   const save = useMutation({
     mutationFn: async () => {
       const existing = receiptQuery.data;
-      if (existing?.status === 'POSTED') {
-        await posSalesApi.updatePostedReceiptSupplier(branchId, existing.id, supplierName.trim() || null);
-        return { receipt: existing, posted: false, supplierUpdated: true };
+      if (existing) {
+        const quantities = items.map((item) => ({ productId: item.productId, quantity: Number(item.quantity) }));
+        const originalQuantities = new Map(existing.items?.map((item) => [item.productId, item.quantity]));
+        const changes = quantities.filter((item) => item.quantity !== originalQuantities.get(item.productId));
+        if (changes.length) await posSalesApi.updateReceiptQuantities(branchId, existing.id, changes);
+        return { receipt: existing, posted: false, quantitiesUpdated: true };
       }
 
       const input = {
-        supplierName: supplierName || undefined,
-        supplierReference: isEdit ? receiptQuery.data?.supplierReference ?? undefined : undefined,
+        supplierName: supplierName.trim() || undefined,
         notes: notes || undefined,
         items: items.map((item) => ({
           productId: item.productId,
@@ -720,9 +753,7 @@ const ReceiptEditorPage = ({ branchId }: { branchId: string }) => {
           unitCost: Number(receiptUnitCost(item, productsQuery.data?.find((product) => product.productId === item.productId))),
         })),
       };
-      const receipt = isEdit
-        ? await posSalesApi.updateReceipt(branchId, receiptId!, input)
-        : await posSalesApi.createReceipt(branchId, input);
+      const receipt = await posSalesApi.createReceipt(branchId, input);
       if (!canPost) return { receipt, posted: false };
       try {
         await posSalesApi.postReceipt(branchId, receipt.id);
@@ -732,13 +763,13 @@ const ReceiptEditorPage = ({ branchId }: { branchId: string }) => {
         return { receipt, posted: false, error: errorMessage(error) };
       }
     },
-    onSuccess: async ({ receipt, posted, error, supplierUpdated }) => {
+    onSuccess: async ({ receipt, posted, error, quantitiesUpdated }) => {
       await Promise.all([
         invalidateInventoryViews(branchId),
         queryClient.invalidateQueries({ queryKey: queryKeys.receipt(branchId, receipt.id) }),
       ]);
-      if (supplierUpdated) {
-        toast.success('Đã cập nhật nhà cung cấp.');
+      if (quantitiesUpdated) {
+        toast.success('Đã lưu số lượng phiếu nhập.');
         navigate(paths.posReceipts);
         return;
       }
@@ -758,64 +789,50 @@ const ReceiptEditorPage = ({ branchId }: { branchId: string }) => {
   const onSubmit = (event: FormEvent) => { event.preventDefault(); if (!save.isPending) save.mutate(); };
   if (isEdit && receiptQuery.isLoading) return <Card><CardBody><p role="status" className="py-8 text-center">Đang tải phiếu...</p></CardBody></Card>;
   if (isEdit && receiptQuery.isError) return <ErrorPanel error={receiptQuery.error} retry={() => void receiptQuery.refetch()} />;
-  if (receiptQuery.data?.status === 'POSTED') {
-    return (
-      <Card><CardBody className="space-y-4">
-        <h2 className="text-lg font-black text-slate-900">Sửa nhà cung cấp</h2>
-        <p className="text-sm text-slate-600">Phiếu đã ghi sổ chỉ cho phép cập nhật nhà cung cấp.</p>
-        <form onSubmit={onSubmit} className="space-y-3">
-          <Field label="Nhà cung cấp" value={supplierName} onChange={setSupplierName} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={save.isPending || supplierName.trim().length > 200}>Lưu</Button>
-            <Button asChild variant="outline"><Link to={paths.posReceipts}>Quay lại danh sách</Link></Button>
-          </div>
-        </form>
-      </CardBody></Card>
-    );
-  }
   if (productsQuery.isLoading) return <Card><CardBody><p role="status" className="py-8 text-center">Đang tải sản phẩm...</p></CardBody></Card>;
   if (productsQuery.isError) return <ErrorPanel error={productsQuery.error} retry={() => void productsQuery.refetch()} />;
-  if (isEdit && receiptQuery.data?.status !== 'DRAFT') return <Card><CardBody><p className="text-sm text-slate-700">Chỉ phiếu nhập ở trạng thái nháp mới được chỉnh sửa.</p><Link className="mt-3 inline-block font-bold text-emerald-700" to={paths.posReceiptDetail(receiptId!)}>Xem phiếu</Link></CardBody></Card>;
+  if (isEdit && receiptQuery.data?.status !== 'DRAFT' && receiptQuery.data?.status !== 'POSTED') return <Card><CardBody><p className="text-sm text-slate-700">Phiếu nhập này không thể chỉnh sửa.</p><Link className="mt-3 inline-block font-bold text-emerald-700" to={paths.posReceiptDetail(receiptId!)}>Xem phiếu</Link></CardBody></Card>;
   return <Card><CardBody>
-    <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-black text-slate-900">{isEdit ? 'Sửa phiếu nhập nháp' : 'Nhập kho'}</h2><Link to={paths.posReceipts} className="text-sm font-bold text-emerald-700">Quay lại danh sách</Link></div>
+    <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-black text-slate-900">{isEdit ? 'Sửa số lượng phiếu nhập' : 'Nhập kho'}</h2><Link to={paths.posReceipts} className="text-sm font-bold text-emerald-700">Quay lại danh sách</Link></div>
     <form className="space-y-5" onSubmit={onSubmit}>
       <label className="block">
         <span className={labelClass}>Ngày nhập</span>
         <input className={inputClass} readOnly value={inventoryDate(receiptQuery.data?.createdAt ?? new Date().toISOString())} />
       </label>
-      <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhà cung cấp" value={supplierName} onChange={setSupplierName} /><div className="sm:col-span-2"><Field label="Ghi chú" value={notes} onChange={setNotes} /></div></div>
-      <div className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-bold text-slate-800">Sản phẩm nhận</h3><Button type="button" variant="outline" size="sm" onClick={addLine}><Plus className="size-4" />Thêm dòng</Button></div>
+      <div className="grid gap-3 sm:grid-cols-2"><Field label="Nhà cung cấp" value={supplierName} onChange={setSupplierOverride} disabled={isEdit} />{!isEdit && selectedSuppliers.length > 1 && supplierOverride === undefined && <p className="text-sm text-slate-600">Các sản phẩm có nhà cung cấp khác nhau. Hãy nhập nhà cung cấp cho phiếu này.</p>}<div className="sm:col-span-2"><Field label="Ghi chú" value={notes} onChange={setNotes} disabled={isEdit} /></div></div>
+      <div className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-bold text-slate-800">Sản phẩm nhận</h3>{!isEdit && <Button type="button" variant="outline" size="sm" onClick={addLine}><Plus className="size-4" />Thêm dòng</Button>}</div>
         {items.map((item, index) => {
+          const existingItem = receiptQuery.data?.items?.find((candidate) => candidate.productId === item.productId);
           const product = receiptProducts.find((candidate) => candidate.productId === item.productId);
           const categoryId = item.categoryId ?? product?.categoryId ?? '';
           const categoryProducts = receiptProducts.filter((candidate) => candidate.categoryId === categoryId);
           return <div key={`${index}`} className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-4">
           <label className="block">
             <span className={labelClass}>Danh mục</span>
-            <select className={inputClass} value={categoryId} required onChange={(event) =>
+            {isEdit ? <input className={inputClass} readOnly value={existingItem?.categoryName ?? ''} /> : <select className={inputClass} value={categoryId} required onChange={(event) =>
               updateLine(index, { categoryId: event.target.value, productId: '', unitCost: null })}>
               <option value="">Chọn danh mục</option>
               {receiptCategories.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            </select>}
           </label>
           <label className="block sm:col-span-2">
             <span className={labelClass}>Sản phẩm</span>
-            <select className={inputClass} value={item.productId} disabled={!categoryId} required onChange={(event) =>
+            {isEdit ? <input className={inputClass} readOnly value={existingItem ? `${existingItem.productCode ?? existingItem.sku} — ${existingItem.productName}` : ''} /> : <select className={inputClass} value={item.productId} disabled={!categoryId} required onChange={(event) =>
               updateLine(index, { productId: event.target.value, unitCost: null })}>
               <option value="">{categoryId ? 'Chọn sản phẩm' : 'Chọn danh mục trước'}</option>
               {categoryProducts.map((product) => <option key={product.productId} value={product.productId}
                 disabled={!product.isActive || !product.trackInventory}>
                 {product.productCode} — {product.name}{!product.isActive ? ' (Đã ngưng)' : !product.trackInventory ? ' (Không theo dõi tồn kho)' : ''}
               </option>)}
-            </select>
+            </select>}
           </label>
-          <label className="block"><span className={labelClass}>Đơn vị</span><input className={inputClass} readOnly value={product?.unit ?? ''} /></label>
-          <Field label="Số lượng" type="number" value={item.quantity} onChange={(value) => updateLine(index, { quantity: value })} min={0.001} step={0.001} required />
-          <div className="flex gap-2"><Field label="Giá nhập" type="number" value={receiptUnitCost(item, product)} onChange={(value) => updateLine(index, { unitCost: value })} min={0} step={0.01} required /><Button type="button" variant="outline" className="mt-6" disabled={items.length === 1} onClick={() => setItems((current) => current.filter((_, row) => row !== index))}>Xóa</Button></div>
+          <label className="block"><span className={labelClass}>Đơn vị</span><input className={inputClass} readOnly value={existingItem?.unit ?? product?.unit ?? ''} /></label>
+          <Field label="Số lượng" type="number" value={item.quantity} onChange={(value) => updateLine(index, { quantity: value })} min={isEdit ? 0.001 : 1} step={isEdit ? 0.001 : 1} required />
+          <div className="flex gap-2"><Field label="Giá nhập" type="number" value={receiptUnitCost(item, product)} onChange={(value) => updateLine(index, { unitCost: value })} min={0} step={0.01} required disabled={isEdit} />{!isEdit && <Button type="button" variant="outline" className="mt-6" disabled={items.length === 1} onClick={() => setItems((current) => current.filter((_, row) => row !== index))}>Xóa</Button>}</div>
         </div>;
         })}
       </div>
-      <Button type="submit" disabled={save.isPending || !productsQuery.data?.some((product) => product.trackInventory) || new Set(items.map((item) => item.productId).filter(Boolean)).size !== items.filter((item) => item.productId).length}><Save className="size-4" />{save.isPending ? 'Đang lưu...' : canPost ? 'Xác nhận nhập kho' : 'Lưu phiếu nháp'}</Button>
+      <Button type="submit" disabled={save.isPending || (isEdit ? !items.length : !productsQuery.data?.some((product) => product.trackInventory)) || new Set(items.map((item) => item.productId).filter(Boolean)).size !== items.filter((item) => item.productId).length}><Save className="size-4" />{save.isPending ? 'Đang lưu...' : isEdit ? 'Lưu số lượng' : canPost ? 'Xác nhận nhập kho' : 'Lưu phiếu nháp'}</Button>
     </form>
   </CardBody></Card>;
 };
@@ -853,7 +870,7 @@ const ReceiptDetailPage = ({ branchId }: { branchId: string }) => {
     </div>
     <div className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3"><p><b>Mã tham chiếu:</b> {receipt.supplierReference ?? '—'}</p><p><b>Ngày tạo:</b> {new Date(receipt.createdAt).toLocaleString('vi-VN')}</p><p><b>Tổng giá vốn:</b> {amount(receipt.totalCost)}</p>{receipt.notes && <p className="sm:col-span-3"><b>Ghi chú:</b> {receipt.notes}</p>}</div>
     {receipt.items?.length ? <Table><thead><tr><TableHead>SKU / sản phẩm</TableHead><TableHead>Số lượng</TableHead><TableHead>Đơn giá vốn</TableHead><TableHead>Thành tiền</TableHead></tr></thead><tbody>{receipt.items.map((item) => <tr key={item.productId}><TableCell>{item.sku}<br />{item.productName}</TableCell><TableCell>{item.quantity} {item.unit}</TableCell><TableCell>{amount(item.unitCost)}</TableCell><TableCell>{amount(item.lineTotal)}</TableCell></tr>)}</tbody></Table> : <EmptyPanel>Phiếu chưa có dòng sản phẩm.</EmptyPanel>}
-    {receipt.status !== 'DRAFT' && <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">Phiếu {receipt.status === 'POSTED' ? 'đã ghi sổ' : 'đã hủy'} ở chế độ chỉ đọc; lịch sử tồn kho được lưu trong biến động kho.</p>}
+    {receipt.status !== 'DRAFT' && <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">{receipt.status === 'POSTED' ? 'Các lần sửa số lượng được ghi trong biến động kho.' : 'Phiếu đã hủy ở chế độ chỉ đọc.'}</p>}
   </CardBody></Card>;
 };
 

@@ -29,6 +29,7 @@ export interface Product {
   isActive: boolean;
   description?: string | null;
   updatedAt?: string;
+  supplierName?: string | null;
 }
 
 export interface ProductCategoryDetail extends ProductCategory {
@@ -62,6 +63,7 @@ export interface BranchProduct {
   defaultCostPrice: number | null;
   isAvailableForSale: boolean;
   displayOrder: number;
+  supplierName?: string | null;
 }
 
 export interface InventoryBalance {
@@ -113,6 +115,8 @@ export interface GoodsReceipt {
     productId: string;
     sku: string;
     productName: string;
+    categoryName: string;
+    productCode: string;
     unit: string;
     quantity: number;
     unitCost: number;

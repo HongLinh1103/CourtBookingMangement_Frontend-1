@@ -113,6 +113,7 @@ export const posSalesApi = {
     barcode?: string;
     name: string;
     description?: string;
+    supplierName?: string;
     unit: string;
     defaultCostPrice?: number;
     defaultSellingPrice: number;
@@ -131,6 +132,7 @@ export const posSalesApi = {
       barcode?: string;
       name: string;
       description?: string;
+      supplierName?: string;
       unit: string;
       defaultCostPrice?: number;
       defaultSellingPrice: number;
@@ -282,8 +284,15 @@ export const posSalesApi = {
     return dataOf(response);
   },
 
-  async updatePostedReceiptSupplier(branchId: string, receiptId: string, supplierName: string | null) {
-    await http.patch(`/branches/${branchId}/inventory/goods-receipts/${receiptId}/supplier`, { supplierName });
+  async getProductSuppliers(branchId: string) {
+    const response = await http.get<SuccessEnvelope<Record<string, string>>>(
+      `/branches/${branchId}/inventory/product-suppliers`,
+    );
+    return dataOf(response);
+  },
+
+  async updateReceiptQuantities(branchId: string, receiptId: string, items: { productId: string; quantity: number }[]) {
+    await http.patch(`/branches/${branchId}/inventory/goods-receipts/${receiptId}/quantities`, items);
   },
 
   async postReceipt(branchId: string, receiptId: string) {
