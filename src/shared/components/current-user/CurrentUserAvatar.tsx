@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { getUserInitials } from '@/shared/utils/current-user';
 
 interface CurrentUserAvatarProps {
@@ -10,7 +11,7 @@ interface CurrentUserAvatarProps {
 export const CurrentUserAvatar = ({
   fullName,
   avatarUrl,
-  className = '',
+  className,
 }: CurrentUserAvatarProps) => {
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -21,7 +22,10 @@ export const CurrentUserAvatar = ({
   return (
     <span
       aria-hidden="true"
-      className={`bg-brand-100 text-brand-800 grid size-9 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-bold ${className}`}
+      className={cn(
+        'bg-brand-100 text-brand-800 grid size-9 shrink-0 select-none place-items-center overflow-hidden rounded-full text-xs font-bold',
+        className,
+      )}
     >
       {avatarUrl && !imageFailed ? (
         <img

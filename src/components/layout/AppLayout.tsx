@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 export const AppLayout = () => {
   const { pathname } = useLocation();
   const isManagementWorkspace =
+    pathname === paths.notifications ||
     pathname === paths.posSales ||
     pathname === paths.posManagement ||
     pathname.startsWith(`${paths.posManagement}/`) ||

@@ -85,7 +85,7 @@ export const PosWorkspaceTabs = ({
         if (focused.right > bounds.right) event.currentTarget.scrollLeft += focused.right - bounds.right + 8;
         else if (focused.left < bounds.left) event.currentTarget.scrollLeft -= bounds.left - focused.left + 8;
       }}
-      className="border-line bg-surface flex min-w-0 gap-1 overflow-x-auto rounded-xl border p-1.5"
+      className="flex min-w-0 gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-xs"
     >
       {tabs.map(({ id, label, icon: Icon, to, active, disabled }) => (
         <Link
@@ -96,12 +96,12 @@ export const PosWorkspaceTabs = ({
           }}
           aria-disabled={disabled || undefined}
           aria-current={active ? 'page' : undefined}
-          className={`flex shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-bold whitespace-nowrap transition ${compact ? 'min-h-9' : 'min-h-11'} ${
+          className={`flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all ${compact ? 'min-h-9' : 'min-h-11'} ${
             stretch ? 'sm:flex-1' : ''
           } ${
             active
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-900'
+              ? 'bg-brand-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-brand-50/70 hover:text-brand-800'
           }`}
         >
           <Icon aria-hidden="true" className="size-4 shrink-0" />

@@ -25,6 +25,7 @@ export const paths = {
   posInvoice: (id: string = ':invoiceId') => `/pos-management/invoices/${id}`,
   courts: '/courts',
   courtStatus: '/court-status',
+  notifications: '/notifications',
   bookings: '/bookings',
   myBooking: '/my-booking',
   myProfile: '/my-profile',

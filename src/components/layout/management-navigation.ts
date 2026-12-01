@@ -1,7 +1,9 @@
 import {
-  Building2, FileBarChart, KeyRound, LayoutGrid, PackageOpen, Shield, ShoppingBag, Tags, UserCog, UsersRound,
+  BellRing, Building2, FileBarChart, KeyRound, LayoutGrid, PackageOpen, Shield, ShoppingBag, Tags, UserCog, UsersRound,
   type LucideIcon,
 } from 'lucide-react';
+import { useAuthorization } from '@/features/auth/authorization';
+import { PERMISSIONS } from '@/shared/constants/permissions';
 import { paths } from '@/app/router/paths';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { getCurrentUserRole, type CurrentUserRole } from '@/shared/utils/current-user';
@@ -16,7 +18,9 @@ interface ManagementItem {
   path: string;
   translationKey?: string;
   gradient: string;
-  roles: readonly CurrentUserRole[];
+  roles?: readonly CurrentUserRole[];
+  permission?: string;
+  descriptionKey?: string;
 }
 
 const admin = ['admin'] as const;
@@ -24,6 +28,7 @@ const owner = ['branchOwner'] as const;
 const branchOperators = ['branchOwner', 'branchManager'] as const;
 
 const items: ManagementItem[] = [
+  { icon: BellRing, label: 'Quản lý thông báo', translationKey: 'bookingNotifications.title', descriptionKey: 'bookingNotifications.description', path: paths.notifications, gradient: 'bg-gradient-status', permission: PERMISSIONS.NOTIFICATION_VIEW },
   { icon: Building2, label: 'Quản lý chủ sân', path: paths.adminOwners, gradient: 'bg-gradient-social', roles: admin },
   { icon: KeyRound, label: 'Quản lý quyền', translationKey: 'navigation.permissions', path: paths.adminPermissions, gradient: 'bg-gradient-branch', roles: admin },
   { icon: Shield, label: 'Quản lý vai trò', translationKey: 'navigation.roles', path: paths.adminRoles, gradient: 'bg-gradient-member', roles: admin },
@@ -42,5 +47,6 @@ export const useManagementNavigation = () => {
   const user = useAuthStore((state) => state.user);
   const ready = useAuthStore((state) => state.hasHydrated && state.isAuthenticated());
   const role = getCurrentUserRole(user);
-  return ready ? items.filter((item) => item.roles.includes(role)) : [];
+  const { hasPermission } = useAuthorization();
+  return ready ? items.filter((item) => (!item.roles || item.roles.includes(role)) && (!item.permission || hasPermission(item.permission))) : [];
 };

@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { useState } from 'react';
 import { Menu } from 'lucide-react';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -38,6 +39,7 @@ export const WorkspaceHeader = ({ isManagementWorkspace = true }: { isManagement
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
+            <NotificationBell />
             <CurrentUserMenu />
           </div>
         </div>

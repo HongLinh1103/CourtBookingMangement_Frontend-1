@@ -13,6 +13,7 @@ const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswo
 const StaffActivationPage = lazy(
   () => import('@/features/staff-activation/pages/StaffActivationPage'),
 );
+const NotificationManagementPage = lazy(() => import('@/features/notifications/NotificationManagementPage'));
 const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
 const StaffManagementPage = lazy(() => import('@/features/staff-management/pages/StaffManagementPage'));
 const StaffDetailPage = lazy(() => import('@/features/staff-management/pages/StaffDetailPage'));
@@ -139,6 +140,7 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: [
+          { path: paths.notifications, element: withPermissions(<NotificationManagementPage />, [P.NOTIFICATION_VIEW]) },
           { path: paths.dashboard, element: withPermissions(<DashboardPage />, [P.DASHBOARD_VIEW]) },
           { path: paths.staffManagement, element: withSuspense(<StaffManagementPage />) },
           { path: paths.staffDetail(), element: withSuspense(<StaffDetailPage />) },

@@ -24,8 +24,11 @@ import { paths } from '@/app/router/paths';
 import { inventoryWorkspaceTitle, productCatalogTitle } from '@/components/layout/management-navigation';
 import { posSalesApi } from '../api';
 import { loadInventory } from '../inventory-overview';
+import { CategoriesSection } from '../components/CategoriesSection';
+import { InventorySection } from '../components/InventorySection';
+import { StockHistorySection } from '../components/StockHistorySection';
 import { PosWorkspaceHeader, PosWorkspaceTabs } from '../components/PosWorkspaceShell';
-import type { Product, ProductCategory, StockMovement } from '../types';
+import type { Product } from '../types';
 
 type Section =
   | 'categories'
@@ -249,11 +252,11 @@ const CommerceManagementPage = ({ section }: { section: Section }) => {
 
   return (
     <ManagementFrame section={section} branchId={activeBranchId} setBranchId={handleBranchChange}>
-      {section === 'categories' && <CategoriesPage />}
+      {section === 'categories' && <CategoriesSection />}
       {section === 'products' && <ProductsPage branchId={branchId} />}
-      {section === 'inventory' && <InventoryPage key={branchId} branchId={branchId} />}
-      {section === 'movements' && <StockHistory key={branchId} branchId={branchId} direction="out" />}
-      {section === 'receipts' && <StockHistory key={branchId} branchId={branchId} direction="in" />}
+      {section === 'inventory' && <InventorySection key={branchId} branchId={branchId} />}
+      {section === 'movements' && <StockHistorySection key={branchId} branchId={branchId} direction="out" />}
+      {section === 'receipts' && <StockHistorySection key={branchId} branchId={branchId} direction="in" />}
       {section === 'receipt-edit' && <ReceiptEditorPage branchId={branchId} />}
       {section === 'receipt-detail' && <ReceiptDetailPage branchId={branchId} />}
       {section === 'orders' && <OrdersPage branchId={activeBranchId} />}
@@ -300,88 +303,6 @@ const DeactivateDialog = ({ kind, name, pending, onClose, onConfirm }: {
     </DialogContent>
   </Dialog>
 );
-
-const CategoriesPage = () => {
-  const canCreate = useCan(P.PRODUCT_CREATE);
-  const canUpdate = useCan(P.PRODUCT_UPDATE);
-  const canDeactivate = useCan(P.PRODUCT_DEACTIVATE);
-  const categoriesQuery = useQuery({ queryKey: queryKeys.categories, queryFn: () => posSalesApi.getCategories() });
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<ProductCategory | null>(null);
-  const [toDeactivate, setToDeactivate] = useState<ProductCategory | null>(null);
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const reset = () => {
-    setEditing(null); setCode(''); setName(''); setDescription(''); setIsActive(true);
-  };
-  const save = useMutation({
-    mutationFn: () => editing
-      ? posSalesApi.updateCategory(editing.id, { code, name, description: description || undefined, displayOrder: editing.displayOrder, isActive })
-      : posSalesApi.createCategory({ code, name, description: description || undefined, displayOrder: 0, isActive }),
-    onSuccess: async () => {
-      await invalidateCatalogViews();
-      toast.success(editing ? 'Danh mục đã được cập nhật.' : 'Danh mục đã được tạo.');
-      reset();
-      setFormOpen(false);
-    },
-    onError: notifyError,
-  });
-  const deactivate = useMutation({
-    mutationFn: (id: string) => posSalesApi.deactivateCategory(id),
-    onSuccess: async () => {
-      await invalidateCatalogViews();
-      setToDeactivate(null);
-      toast.success('Đã ngừng hoạt động danh mục.');
-    },
-    onError: notifyError,
-  });
-  const onSubmit = (event: FormEvent) => { event.preventDefault(); save.mutate(); };
-  return (
-    <div className="space-y-5">
-      <Card><CardBody className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-black text-slate-900">Danh mục sản phẩm</h2>
-          {canCreate && <Button type="button" onClick={() => { reset(); setFormOpen(true); }}>
-            <Plus aria-hidden className="size-4" />Thêm danh mục mới
-          </Button>}
-        </div>
-        {categoriesQuery.isLoading ? <p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải danh mục...</p>
-          : categoriesQuery.isError ? <ErrorPanel error={categoriesQuery.error} retry={() => void categoriesQuery.refetch()} />
-            : categoriesQuery.data?.length ? (
-              <Table><thead><tr><TableHead>Mã danh mục</TableHead><TableHead>Tên danh mục</TableHead><TableHead>Trạng thái</TableHead><TableHead>Thao tác</TableHead></tr></thead>
-                <tbody>{categoriesQuery.data.map((category) => <tr key={category.id}>
-                  <TableCell>{category.code}</TableCell><TableCell>{category.name}</TableCell>
-                  <TableCell>{category.isActive ? 'Đang hoạt động' : 'Đã ẩn'}</TableCell>
-                  <TableCell><div className="flex gap-2">
-                    {canUpdate && <Button size="sm" variant="outline" onClick={() => { setFormOpen(true); setEditing(category); setCode(category.code); setName(category.name); setDescription(category.description ?? ''); setIsActive(category.isActive); }}>Sửa</Button>}
-                    {canDeactivate && category.isActive && <Button size="sm" variant="outline" onClick={() => setToDeactivate(category)}>Ngừng</Button>}
-                  </div></TableCell>
-                </tr>)}</tbody>
-              </Table>
-            ) : <EmptyPanel>Chưa có danh mục sản phẩm.</EmptyPanel>}
-      </CardBody></Card>
-      {toDeactivate && <DeactivateDialog kind="danh mục" name={toDeactivate.name}
-        pending={deactivate.isPending} onClose={() => setToDeactivate(null)}
-        onConfirm={() => deactivate.mutate(toDeactivate.id)} />}
-      {formOpen && (
-        <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) setFormOpen(false); }}>
-          <DialogContent closeDisabled={save.isPending} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-            <DialogHeader><DialogTitle>{editing ? 'Cập nhật danh mục' : 'Thêm danh mục mới'}</DialogTitle></DialogHeader>
-        <form className="space-y-3" onSubmit={onSubmit}>
-          <Field label="Mã danh mục" value={code} onChange={setCode} required />
-          <Field label="Tên danh mục" value={name} onChange={setName} required />
-          <Field label="Mô tả" value={description} onChange={setDescription} />
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Đang hoạt động</label>
-          <div className="flex gap-2"><Button type="submit" disabled={save.isPending}><Save className="size-4" />{save.isPending ? 'Đang lưu...' : 'Lưu'}</Button><Button type="button" variant="outline" disabled={save.isPending} onClick={() => setFormOpen(false)}>Hủy</Button></div>
-        </form>
-          </DialogContent>
-        </Dialog>
-      )}
-    </div>
-  );
-};
 
 const ProductsPage = ({ branchId }: { branchId: string }) => {
   const canViewInventory = useCan(P.INVENTORY_VIEW);
@@ -528,11 +449,6 @@ const ProductsPage = ({ branchId }: { branchId: string }) => {
   );
 };
 
-const stockStatusLabels = {
-  IN_STOCK: 'Còn hàng',
-  LOW_STOCK: 'Sắp hết',
-  OUT_OF_STOCK: 'Hết hàng',
-};
 const inventoryDate = (value: string) => new Date(value).toLocaleString('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
@@ -550,142 +466,6 @@ const WarehousePagination = ({
   <TablePagination pageNumber={page} pageSize={pageSize} totalCount={metadata.totalCount}
     totalPages={metadata.totalPages} itemsLabel={itemsLabel} onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} />
 );
-
-const InventoryPage = ({ branchId }: { branchId: string }) => {
-  const [search, setSearch] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [stockStatus, setStockStatus] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const categories = useQuery({
-    queryKey: [...queryKeys.inventory(branchId), 'categories'],
-    queryFn: () => posSalesApi.getInventoryCategories(branchId),
-  });
-  const criteria = { search: search.trim() || undefined, categoryId: categoryId || undefined,
-    stockStatus: stockStatus || undefined, page, pageSize };
-  const inventory = useQuery({
-    queryKey: [...queryKeys.inventory(branchId), criteria],
-    queryFn: () => posSalesApi.getInventory(branchId, criteria),
-  });
-
-  return (
-    <Card><CardBody className="space-y-4">
-      <h2 className="text-lg font-black text-slate-900">Tồn kho chi nhánh</h2>
-      <div className="grid gap-3 md:grid-cols-3">
-        <Field label="Tìm theo tên sản phẩm" value={search}
-          onChange={(value) => { setSearch(value); setPage(1); }} />
-        <label className="block">
-          <span className={labelClass}>Danh mục</span>
-          <select aria-label="Danh mục" className={inputClass} value={categoryId} disabled={categories.isLoading || categories.isError}
-            onChange={(event) => { setCategoryId(event.target.value); setPage(1); }}>
-            <option value="">Tất cả danh mục</option>
-            {categories.data?.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select>
-        </label>
-        <label className="block">
-          <span className={labelClass}>Trạng thái tồn kho</span>
-          <select aria-label="Trạng thái tồn kho" className={inputClass} value={stockStatus}
-            onChange={(event) => { setStockStatus(event.target.value); setPage(1); }}>
-            <option value="">Tất cả trạng thái</option>
-            {Object.entries(stockStatusLabels).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-        </label>
-      </div>
-      {categories.isError && <ErrorPanel error={categories.error} retry={() => void categories.refetch()} />}
-      {inventory.isLoading ? <EmptyPanel>Đang tải tồn kho...</EmptyPanel>
-        : inventory.isError ? <ErrorPanel error={inventory.error} retry={() => void inventory.refetch()} />
-        : !inventory.data?.items.length ? <EmptyPanel>Không có sản phẩm phù hợp.</EmptyPanel>
-        : <Table>
-            <thead><tr><TableHead>Danh mục</TableHead><TableHead>Tên sản phẩm</TableHead><TableHead>Đơn vị</TableHead><TableHead>Tồn hiện tại</TableHead><TableHead>Trạng thái</TableHead></tr></thead>
-            <tbody>{inventory.data.items.map((item) => {
-              const state = item.quantityOnHand <= 0 ? 'OUT_OF_STOCK'
-                : item.quantityOnHand <= item.reorderLevel ? 'LOW_STOCK' : 'IN_STOCK';
-              return <tr key={item.productId}>
-                <TableCell>{item.categoryName}</TableCell><TableCell>{item.productName}</TableCell>
-                <TableCell>{item.unit}</TableCell><TableCell>{item.quantityOnHand}</TableCell>
-                <TableCell>{stockStatusLabels[state]}</TableCell>
-              </tr>;
-            })}</tbody>
-          </Table>}
-      {inventory.data?.metadata && <WarehousePagination metadata={inventory.data.metadata} page={page} pageSize={pageSize}
-        onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
-    </CardBody></Card>
-  );
-};
-
-const StockHistory = ({ branchId, direction }: { branchId: string; direction: 'in' | 'out' }) => {
-  const canReceive = useCan(P.INVENTORY_RECEIVE);
-  const incoming = direction === 'in';
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [search, setSearch] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [month, setMonth] = useState('');
-  const categories = useQuery({
-    queryKey: [...queryKeys.inventory(branchId), 'history-categories'],
-    queryFn: () => posSalesApi.getInventoryCategories(branchId, true),
-  });
-  const criteria = {
-    movementType: incoming ? 'GOODS_RECEIPT' : 'SALE',
-    includeDraftReceipts: incoming,
-    search: search.trim() || undefined,
-    categoryId: categoryId || undefined,
-    month: month ? month + '-01' : undefined,
-    page,
-    pageSize,
-  };
-  const movements = useQuery({
-    queryKey: queryKeys.movements(branchId, criteria),
-    queryFn: () => posSalesApi.getMovements(branchId, criteria),
-  });
-
-  return (
-    <Card><CardBody className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-black text-slate-900">{incoming ? 'Lịch sử nhập kho' : 'Xuất kho từ POS'}</h2>
-        {incoming && <div className="flex flex-wrap items-center gap-2">
-          {canReceive && <Button asChild><Link to={paths.posReceiptCreate}><Plus aria-hidden className="size-4" />Nhập kho</Link></Button>}
-        </div>}
-      </div>
-      <div className="grid gap-3 md:grid-cols-3">
-        <Field label="Tìm theo tên sản phẩm" value={search}
-          onChange={(value) => { setSearch(value); setPage(1); }} />
-        <CategoryFilter categories={categories.data} value={categoryId} disabled={categories.isLoading || categories.isError}
-          onChange={(id) => { setCategoryId(id); setPage(1); }} />
-        <Field label="Tháng" type="month" value={month}
-          onChange={(value) => { setMonth(value); setPage(1); }} />
-      </div>
-      {categories.isError && <ErrorPanel error={categories.error} retry={() => void categories.refetch()} />}
-      {movements.isLoading ? <EmptyPanel>Đang tải lịch sử kho...</EmptyPanel>
-        : movements.isError ? <ErrorPanel error={movements.error} retry={() => void movements.refetch()} />
-        : !movements.data?.items.length ? <EmptyPanel>Không có dữ liệu phù hợp.</EmptyPanel>
-        : <Table>
-            <thead><tr><TableHead>{incoming ? 'Ngày nhập' : 'Ngày xuất'}</TableHead>
-              <TableHead>Danh mục</TableHead>{incoming && <TableHead>Mã sản phẩm</TableHead>}<TableHead>Sản phẩm</TableHead>{!incoming && <TableHead>Mã đơn</TableHead>}<TableHead>Đơn vị</TableHead>
-              <TableHead>Số lượng</TableHead>{incoming && <><TableHead>Giá nhập</TableHead><TableHead>Nhà cung cấp</TableHead><TableHead>Thao tác</TableHead></>}</tr></thead>
-            <tbody>{movements.data.items.map((item: StockMovement) => <tr key={item.id}>
-              <TableCell>{inventoryDate(item.createdAt)}</TableCell><TableCell>{item.categoryName}</TableCell>
-              {incoming && <TableCell>{item.productCode}</TableCell>}
-              <TableCell>{item.productName}{item.isDraft && <span className="ml-2 text-xs text-amber-700">Nháp</span>}</TableCell>
-              {!incoming && <TableCell>{item.orderCode ?? '—'}</TableCell>}
-              <TableCell>{item.unit}</TableCell><TableCell>{Math.abs(item.quantity)}</TableCell>
-              {incoming && <>
-                <TableCell>{item.unitCost == null ? '—' : amount(item.unitCost)}</TableCell>
-                <TableCell>{item.supplierName ?? '—'}</TableCell>
-                <TableCell>{canReceive && item.referenceId && (
-                  <Link className="font-semibold text-emerald-700 underline"
-                    to={paths.posReceiptEdit(item.referenceId)}>
-                    Sửa
-                  </Link>
-                )}</TableCell>
-              </>}
-            </tr>)}</tbody>
-          </Table>}
-      {movements.data?.metadata && <WarehousePagination metadata={movements.data.metadata} page={page} pageSize={pageSize}
-        onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
-    </CardBody></Card>
-  );
-};
 
 type ReceiptLine = { categoryId?: string; productId: string; quantity: string; unitCost: string | null };
 

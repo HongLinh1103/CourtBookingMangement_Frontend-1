@@ -1,6 +1,7 @@
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
-import { Search, X, User as UserIcon, Bell } from 'lucide-react';
+import { Search, X, User as UserIcon } from 'lucide-react';
 import { paths } from '@/app/router/paths';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { useBranchSearchStore } from '../store/branch-search.store';
@@ -53,17 +54,7 @@ export const DiscoveryHeader = ({ wide = false }: { wide?: boolean }) => {
 
         {/* Right: Language Switcher, Notifications, Register | Login or Profile */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Notifications Icon */}
-          {isAuthenticated && (
-            <button
-              type="button"
-              aria-label="Thông báo"
-              className="border-line bg-surface text-content-secondary hover:text-content-primary hover:bg-surface-muted focus-visible:outline-brand-600 relative grid size-9 cursor-pointer place-items-center rounded-full border transition-colors focus-visible:outline-2"
-            >
-              <Bell className="size-4" />
-              <span className="bg-brand-600 ring-surface absolute top-2 right-2 size-2 rounded-full ring-2" />
-            </button>
-          )}
+          <NotificationBell variant="surface" />
 
           {isAuthenticated ? (
             <CurrentUserMenu variant="surface" />

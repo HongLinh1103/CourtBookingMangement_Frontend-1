@@ -8,10 +8,11 @@ export const DashboardPage = () => {
 
   return (
     <div className="grid w-full grid-cols-1 gap-4 pt-4 sm:grid-cols-2 sm:pt-8 md:grid-cols-3 lg:grid-cols-4">
-      {items.map(({ path, label, translationKey, icon, gradient }) => (
+      {items.map(({ path, label, translationKey, descriptionKey, icon, gradient }) => (
         <DashboardCard
           key={path}
           title={translationKey ? t(translationKey) : label}
+          description={descriptionKey ? t(descriptionKey) : undefined}
           icon={icon}
           gradientClass={gradient}
           to={path}
