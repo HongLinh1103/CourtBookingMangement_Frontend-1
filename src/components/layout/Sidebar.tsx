@@ -56,7 +56,7 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
             >
               <X aria-hidden className="size-6" strokeWidth={2.5} />
             </button>
-            <span className="text-lg font-bold">Menu</span>
+            <DialogPrimitive.Title className="text-lg font-bold">Menu</DialogPrimitive.Title>
             <div className="w-11" /> {/* Spacer for centering */}
           </div>
 

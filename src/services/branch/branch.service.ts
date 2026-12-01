@@ -644,13 +644,13 @@ export const branchService = {
  * Get current owner's branches for lookup / dropdown selection
  * GET /api/branches/my-branches
  */
-export const getMyBranches = async (): Promise<BranchLookupResponse[]> => {
+export const getMyBranches = async (signal?: AbortSignal): Promise<BranchLookupResponse[]> => {
   const apiClient = http;
   const response = await apiClient.get<{
     success: boolean;
     message: string;
     data: BranchLookupResponse[];
-  }>('/api/branches/my-branches');
+  }>('/api/branches/my-branches', { signal });
 
   if (Array.isArray(response.data)) {
     return response.data;

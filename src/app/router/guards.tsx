@@ -8,6 +8,7 @@ import { RouteFallback } from '@/components/common/RouteFallback';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { useAuthorization } from '@/features/auth/authorization';
 import type { ReactNode } from 'react';
+import type { User } from '@/types/auth';
 
 const Forbidden = () => (
   <div role="alert" className="mx-auto max-w-lg p-8 text-center">
@@ -50,6 +51,14 @@ export const PermissionGuard = ({ permissions, mode = 'all', children }: {
   const { hasAnyPermission, hasAllPermissions } = useAuthorization();
   const allowed = mode === 'any' ? hasAnyPermission(permissions) : hasAllPermissions(permissions);
   return allowed ? children : <Forbidden />;
+};
+
+export const WorkspaceAccessGuard = ({ canAccess, children }: {
+  canAccess: (user: User | null) => boolean;
+  children: ReactNode;
+}) => {
+  const user = useAuthStore((state) => state.user);
+  return canAccess(user) ? children : <Forbidden />;
 };
 
 export const GuestRoute = () => {

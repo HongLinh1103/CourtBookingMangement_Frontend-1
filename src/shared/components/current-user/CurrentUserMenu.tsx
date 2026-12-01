@@ -24,8 +24,8 @@ import {
 import { useAuthorization } from '@/features/auth/authorization';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { useLogout } from '@/features/auth/hooks/useLogout';
+import { canManageBranchBookings, canOpenManagementDashboard } from '@/features/booking/booking-management-access';
 import { cn } from '@/lib/utils';
-import { PERMISSIONS } from '@/shared/constants/permissions';
 import { getCurrentUserRole } from '@/shared/utils/current-user';
 import { CurrentUserAvatar } from './CurrentUserAvatar';
 import { CurrentUserMenuSkeleton } from './CurrentUserMenuSkeleton';
@@ -47,7 +47,7 @@ export const CurrentUserMenu = ({ variant = 'contrast' }: CurrentUserMenuProps) 
   const location = useLocation();
   const { user, isLoading, isError, refetch } = useCurrentUser();
   const { logout, isLoggingOut } = useLogout();
-  const { hasRole, hasPermission } = useAuthorization();
+  const { hasRole } = useAuthorization();
 
   if (isLoading && !user) {
     return <CurrentUserMenuSkeleton variant={variant} label={t('account.loading')} />;
@@ -58,8 +58,8 @@ export const CurrentUserMenu = ({ variant = 'contrast' }: CurrentUserMenuProps) 
   const roleKey = getCurrentUserRole(user);
   const roleLabel = t(`account.roles.${roleKey}`);
   const isCustomer = hasRole('CUSTOMER');
-  const canAccessDashboard = hasPermission(PERMISSIONS.DASHBOARD_VIEW);
-  const canViewBookings = hasPermission(PERMISSIONS.BOOKING_VIEW);
+  const canAccessDashboard = canOpenManagementDashboard(user);
+  const canViewBookings = canManageBranchBookings(user);
 
   const navItems: MenuLinkItem[] = [
     {

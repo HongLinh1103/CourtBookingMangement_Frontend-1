@@ -302,7 +302,7 @@ export const CourtStatusPage: React.FC = () => {
             <ErrorState
               title={t('courtStatus.filters.branchLoadError', 'Failed to load branches')}
               message={
-                (branchesError as Error)?.message ||
+                branchesError?.message ||
                 t('courtStatus.branchLoadErrorDesc', 'Unable to retrieve your branch list.')
               }
               onRetry={() => void refetchBranches()}

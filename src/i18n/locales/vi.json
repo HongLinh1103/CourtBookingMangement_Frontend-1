@@ -1,4 +1,8 @@
 {
+  "bookingManagement": {
+    "title": "Quản lý đặt sân",
+    "description": "Theo dõi danh sách đặt sân, doanh thu và trạng thái theo chi nhánh."
+  },
   "bookingNotifications": {
     "title": "Quản lý thông báo",
     "description": "Theo dõi đơn đặt sân mới và các hoạt động vận hành theo chi nhánh.",

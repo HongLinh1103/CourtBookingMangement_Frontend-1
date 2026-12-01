@@ -1,4 +1,8 @@
 {
+  "bookingManagement": {
+    "title": "Booking management",
+    "description": "Track bookings, revenue, and status by branch."
+  },
   "bookingNotifications": {
     "title": "Notifications",
     "description": "Track new bookings and branch operations.",

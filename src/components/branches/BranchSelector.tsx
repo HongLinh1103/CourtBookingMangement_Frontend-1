@@ -101,7 +101,7 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
     isLoading: isFetchingBranches,
     isError: isFetchError,
     refetch,
-  } = useMyBranches();
+  } = useMyBranches(customBranches === undefined);
 
   const branches = customBranches ?? fetchedBranches ?? EMPTY_BRANCHES;
   const isLoading = customIsLoading ?? (customBranches === undefined && isFetchingBranches);

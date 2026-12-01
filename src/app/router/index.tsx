@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { paths } from '@/app/router/paths';
-import { AdminOnlyRoute, GuestRoute, PermissionGuard, ProtectedRoute } from '@/app/router/guards';
+import { AdminOnlyRoute, GuestRoute, PermissionGuard, ProtectedRoute, WorkspaceAccessGuard } from '@/app/router/guards';
+import { canManageBranchBookings, canOpenManagementDashboard } from '@/features/booking/booking-management-access';
 import { PERMISSIONS as P } from '@/shared/constants/permissions';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RouteFallback } from '@/components/common/RouteFallback';
@@ -141,12 +142,18 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: paths.notifications, element: withPermissions(<NotificationManagementPage />, [P.NOTIFICATION_VIEW]) },
-          { path: paths.dashboard, element: withPermissions(<DashboardPage />, [P.DASHBOARD_VIEW]) },
+          {
+            path: paths.dashboard,
+            element: <WorkspaceAccessGuard canAccess={canOpenManagementDashboard}>{withSuspense(<DashboardPage />)}</WorkspaceAccessGuard>,
+          },
           { path: paths.staffManagement, element: withSuspense(<StaffManagementPage />) },
           { path: paths.staffDetail(), element: withSuspense(<StaffDetailPage />) },
           { path: paths.myProfile, element: withSuspense(<MyProfilePage />) },
           { path: paths.courts, element: withPermissions(<CourtsPage />, [P.COURT_VIEW]) },
-          { path: paths.bookings, element: withPermissions(<BookingsPage />, [P.BOOKING_VIEW]) },
+          {
+            path: paths.bookings,
+            element: <WorkspaceAccessGuard canAccess={canManageBranchBookings}>{withSuspense(<BookingsPage />)}</WorkspaceAccessGuard>,
+          },
           { path: paths.posSales, element: withPermissions(<CommercePage />, [P.SALES_VIEW, P.PRODUCT_VIEW, P.INVENTORY_VIEW, P.SALES_REPORT_VIEW], 'any') },
           {
             path: paths.posCategories,

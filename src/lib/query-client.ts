@@ -29,5 +29,6 @@ export const queryKeys = {
     all: ['bookings'] as const,
     byDate: (courtId: string, date: string) => ['bookings', courtId, date] as const,
   },
+  branchBookings: { all: ['branch-bookings'] as const },
   dashboard: { revenue: (range: string) => ['dashboard', 'revenue', range] as const },
 };
