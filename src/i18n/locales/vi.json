@@ -390,6 +390,7 @@
       "weightsTitle": "Trọng số chấm điểm",
       "weightsDescription": "Điều chỉnh mức đóng góp của từng yếu tố. Tổng trọng số phải chính xác bằng 100%.",
       "weights": {
+        "date": "Ngày đấu",
         "skill": "Trình độ",
         "time": "Khung giờ",
         "branch": "Chi nhánh",
@@ -426,6 +427,7 @@
       "scoreExplanation": "Điểm cá nhân hóa",
       "breakdownTitle": "Chi tiết điểm số",
       "components": {
+        "date": "Ngày đấu",
         "skill": "Mức phù hợp trình độ",
         "time": "Khung giờ",
         "branch": "Ưu tiên chi nhánh",
@@ -1579,6 +1581,7 @@
       "feeHelp": "Để trống nếu không giới hạn phí."
     },
     "weights": {
+      "date": "Ngày đấu",
       "help": "Chọn mức độ quan trọng của từng yếu tố. Tổng phải bằng 100%.",
       "skill": "Trình độ",
       "time": "Thời gian",

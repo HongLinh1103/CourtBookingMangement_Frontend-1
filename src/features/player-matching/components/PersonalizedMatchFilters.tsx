@@ -1,3 +1,4 @@
+import { DEFAULT_MATCH_WEIGHTS, MATCH_WEIGHT_FIELDS } from '../match-weights';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Search } from 'lucide-react';
 import { Link } from 'react-router';
@@ -17,13 +18,6 @@ interface PersonalizedMatchFiltersProps {
   isSearching: boolean;
   onSearch: (request: PersonalizedPlayerMatchSearchRequest) => void;
 }
-
-const INITIAL_WEIGHTS: PlayerMatchPreferenceWeights = {
-  skillWeight: 40,
-  timeWeight: 30,
-  branchWeight: 20,
-  genderWeight: 10,
-};
 
 const isProfileRequiredError = (error: unknown) => {
   if (typeof error !== 'object' || error === null) return false;
@@ -47,7 +41,7 @@ export const PersonalizedMatchFilters = ({
   const initialized = useRef(false);
   const validationSummaryRef = useRef<HTMLUListElement>(null);
   const [filters, setFilters] = useState<MatchFilterValues>({});
-  const [weights, setWeights] = useState(INITIAL_WEIGHTS);
+  const [weights, setWeights] = useState(DEFAULT_MATCH_WEIGHTS);
   const [saveAsDefault, setSaveAsDefault] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [shouldFocusValidationSummary, setShouldFocusValidationSummary] = useState(false);
@@ -60,7 +54,7 @@ export const PersonalizedMatchFilters = ({
     }
     if (initialized.current) return;
     if (profileQuery.isLoading || preferencesQuery.isLoading) return;
-    setWeights(preferencesQuery.data?.preferences ?? INITIAL_WEIGHTS);
+    setWeights(preferencesQuery.data?.preferences ?? DEFAULT_MATCH_WEIGHTS);
     setFilters({
       branchId: preferencesQuery.data?.branchIds[0],
       startTime: preferencesQuery.data?.preferredStartTime?.slice(0, 5),
@@ -201,15 +195,8 @@ export const PersonalizedMatchFilters = ({
         <p className="text-content-secondary text-xs leading-5">
           {t('playerMatch.scoring.weightsDescription')}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {(
-            [
-              ['skillWeight', 'skill'],
-              ['timeWeight', 'time'],
-              ['branchWeight', 'branch'],
-              ['genderWeight', 'gender'],
-            ] as const
-          ).map(([key, label]) => {
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {MATCH_WEIGHT_FIELDS.map(([key, label]) => {
             const inputId = `${idPrefix}-${key}`;
             return (
               <div key={key} className="text-content-primary grid gap-2 text-sm font-semibold">
@@ -254,7 +241,7 @@ export const PersonalizedMatchFilters = ({
         >
           {t('playerMatch.scoring.weightTotal', { total: weightTotal })}
         </p>
-        <Button type="button" variant="outline" onClick={() => setWeights(INITIAL_WEIGHTS)}>
+        <Button type="button" variant="outline" onClick={() => setWeights(DEFAULT_MATCH_WEIGHTS)}>
           {t('playerMatch.scoring.resetWeights')}
         </Button>
       </fieldset>

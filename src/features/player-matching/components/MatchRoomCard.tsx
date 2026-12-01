@@ -54,6 +54,12 @@ export const MatchRoomCard = ({
   const weights = match.weights ?? appliedWeights;
   const scoreParts = [
     [
+      'date',
+      match.scoreBreakdown.dateScore ?? 0,
+      weights.dateWeight ?? 0,
+      match.scoreBreakdown.dateContribution ?? 0,
+    ],
+    [
       'skill',
       match.scoreBreakdown.skillScore,
       weights.skillWeight,

@@ -235,6 +235,7 @@ export interface UpdatePlayerMatchingProfileRequest {
 }
 
 export interface PlayerMatchPreferenceWeights {
+  dateWeight: number;
   skillWeight: number;
   timeWeight: number;
   branchWeight: number;
@@ -273,6 +274,8 @@ export interface PersonalizedPlayerMatchSearchRequest extends PlayerMatchScoring
 }
 
 export interface PlayerMatchScoreBreakdown {
+  dateScore: number;
+  dateContribution?: number;
   skillScore: number;
   timeScore: number;
   branchScore: number;

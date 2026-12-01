@@ -1,3 +1,4 @@
+import { DEFAULT_MATCH_WEIGHTS, MATCH_WEIGHT_FIELDS } from '../match-weights';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Save, UsersRound } from 'lucide-react';
 import { Link } from 'react-router';
@@ -41,12 +42,7 @@ const INITIAL_VALUES: ProfileFormValues = {
   gender: '',
   isProfilePublic: false,
   isMatchingEnabled: false,
-  preferences: {
-    skillWeight: 40,
-    timeWeight: 30,
-    branchWeight: 20,
-    genderWeight: 10,
-  },
+  preferences: DEFAULT_MATCH_WEIGHTS,
   branchIds: [],
   preferredStartTime: '',
   preferredEndTime: '',
@@ -62,11 +58,12 @@ const isProfileRequiredError = (error: unknown): boolean => {
 
 const getWeightTotal = (weights: PlayerMatchPreferenceWeights) =>
   Math.round(
-    (weights.skillWeight + weights.timeWeight + weights.branchWeight + weights.genderWeight) * 10,
+    (weights.dateWeight + weights.skillWeight + weights.timeWeight + weights.branchWeight + weights.genderWeight) * 10,
   ) / 10;
 
 const areWeightsValid = (weights: PlayerMatchPreferenceWeights) => {
   const values = [
+    weights.dateWeight,
     weights.skillWeight,
     weights.timeWeight,
     weights.branchWeight,
@@ -624,14 +621,7 @@ const PlayerMatchingProfilePage = () => {
               help={t('playerMatchingProfile.weights.help')}
             />
             <div className="grid gap-4 sm:grid-cols-2">
-              {(
-                [
-                  ['skillWeight', 'skill'],
-                  ['timeWeight', 'time'],
-                  ['branchWeight', 'branch'],
-                  ['genderWeight', 'gender'],
-                ] as const
-              ).map(([key, label]) => (
+              {MATCH_WEIGHT_FIELDS.map(([key, label]) => (
                 <NumberField
                   key={key}
                   id={`weight-${key}`}

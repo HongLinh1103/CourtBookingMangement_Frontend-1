@@ -390,6 +390,7 @@
       "weightsTitle": "Scoring weights",
       "weightsDescription": "Adjust how much each factor contributes. The total must equal exactly 100%.",
       "weights": {
+        "date": "Match date",
         "skill": "Skill",
         "time": "Time window",
         "branch": "Branch",
@@ -426,6 +427,7 @@
       "scoreExplanation": "Personalized score",
       "breakdownTitle": "Score breakdown",
       "components": {
+        "date": "Match date",
         "skill": "Skill fit",
         "time": "Time window",
         "branch": "Branch priority",
@@ -1582,6 +1584,7 @@
       "feeHelp": "Leave blank for no fee limit."
     },
     "weights": {
+      "date": "Match date",
       "help": "Set how much each factor matters. The total must equal 100%.",
       "skill": "Skill",
       "time": "Time",

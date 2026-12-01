@@ -38,7 +38,7 @@ it('synchronizes weight inputs, disables invalid searches, and resets the defaul
     name: 'playerMatch.scoring.search',
   });
 
-  expect(slider.value).toBe('40');
+  expect(screen.getAllByRole<HTMLInputElement>('slider').map((input) => input.value)).toEqual(['20', '20', '20', '20', '20']);
   expect(submit.disabled).toBe(false);
   fireEvent.change(slider, { target: { value: '50' } });
   expect(number.value).toBe('50');
@@ -46,7 +46,7 @@ it('synchronizes weight inputs, disables invalid searches, and resets the defaul
   fireEvent.change(number, { target: { value: '60' } });
   expect(slider.value).toBe('60');
   fireEvent.click(screen.getByRole('button', { name: 'playerMatch.scoring.resetWeights' }));
-  expect(number.value).toBe('40');
+  expect(number.value).toBe('20');
   expect(submit.disabled).toBe(false);
 });
 
@@ -69,7 +69,7 @@ it('submits a search without a matching profile and sends the selected filters',
     keyword: undefined,
     startTime: undefined,
     endTime: undefined,
-    preferences: { skillWeight: 40, timeWeight: 30, branchWeight: 20, genderWeight: 10 },
+    preferences: { dateWeight: 20, skillWeight: 20, timeWeight: 20, branchWeight: 20, genderWeight: 20 },
     saveAsDefault: false,
     page: 1,
     pageSize: 9,
