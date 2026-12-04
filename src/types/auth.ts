@@ -9,6 +9,7 @@ export interface User {
   role?: UserRole;
   /** All roles assigned to the user (backend enum values, e.g. 'ADMIN', 'BRANCH_OWNER'). */
   roles?: string[] | null;
+  roleNames?: Record<string, string>;
   permissions?: string[] | null;
   isActive?: boolean;
   isEmailVerified?: boolean;

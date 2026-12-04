@@ -191,7 +191,7 @@ export const MyBookingPage = () => {
   return (
     <div className="bg-surface-muted/50 text-content-primary flex min-h-screen flex-col">
       <DiscoveryHeader />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main className="customer-page-frame flex-1 py-6 sm:py-8">
         <section className="border-brand-100 bg-surface relative mb-6 overflow-hidden rounded-xl border p-5 shadow-xs sm:p-6">
           <div aria-hidden="true" className="bg-brand-600 absolute inset-x-0 top-0 h-1" />
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">

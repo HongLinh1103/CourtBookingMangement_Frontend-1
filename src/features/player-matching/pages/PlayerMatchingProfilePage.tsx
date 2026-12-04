@@ -318,7 +318,7 @@ const PlayerMatchingProfilePage = () => {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-6 sm:py-10">
+    <div className="space-y-6 py-6 sm:py-10">
       <PageHeader
         title={t('playerMatchingProfile.title')}
         description={t('playerMatchingProfile.description')}

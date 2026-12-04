@@ -40,7 +40,7 @@ export const BranchDetailPage: React.FC = () => {
     error,
     refetch,
     isFetching,
-  } = useBranchDetail(id);
+  } = useBranchDetail(id, true);
 
   const { mutateAsync: deleteBranchMutation, isPending: isDeleting } = useDeleteBranch();
 

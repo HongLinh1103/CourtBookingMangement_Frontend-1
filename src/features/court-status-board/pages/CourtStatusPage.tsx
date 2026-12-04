@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router';
 import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@/lib/toast';
@@ -32,6 +33,8 @@ import { PERMISSIONS as P } from '@/shared/constants/permissions';
 
 export const CourtStatusPage: React.FC = () => {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedBookingId = searchParams.get('bookingId') ?? undefined;
   const { hasPermission, hasAllPermissions } = useAuthorization();
   const canCreate = hasPermission(P.BOOKING_CREATE);
   const canUpdate = hasPermission(P.BOOKING_UPDATE);
@@ -63,12 +66,14 @@ export const CourtStatusPage: React.FC = () => {
   // Auto-select branch logic
   useEffect(() => {
     if (myBranches.length === 0) return;
+    const requestedBranch = searchParams.get('branchId');
+    if (myBranches.some((branch) => branch.id === requestedBranch)) return;
 
     const branchExists = myBranches.some((b) => b.id === selectedBranch);
     if (!selectedBranch || !branchExists) {
       handleBranchChange(myBranches[0]!.id);
     }
-  }, [myBranches, selectedBranch, handleBranchChange]);
+  }, [myBranches, selectedBranch, handleBranchChange, searchParams]);
 
   // Server state query & mutations
   const {
@@ -104,6 +109,14 @@ export const CourtStatusPage: React.FC = () => {
   const openEditDialog = useCourtStatusStore((s) => s.openEditDialog);
   const openDetailDrawer = useCourtStatusStore((s) => s.openDetailDrawer);
   const closeDetailDrawer = useCourtStatusStore((s) => s.closeDetailDrawer);
+  const closeBookingDetails = () => {
+    closeDetailDrawer();
+    if (linkedBookingId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('bookingId');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const isPastDate = useMemo(() => SchedulerService.isPastDate(selectedDate), [selectedDate]);
   const filteredCourts = useMemo(() => {
@@ -395,17 +408,18 @@ export const CourtStatusPage: React.FC = () => {
 
       {/* Booking Detail Drawer (Sheet) */}
       <BookingDetailDrawer
-        bookingId={selectedBooking?.id}
-        booking={selectedBooking}
-        isOpen={isDetailDrawerOpen}
+        key={linkedBookingId ?? selectedBooking?.id}
+        bookingId={linkedBookingId ?? selectedBooking?.id}
+        booking={linkedBookingId ? undefined : selectedBooking}
+        isOpen={Boolean(linkedBookingId) || isDetailDrawerOpen}
         requestedCancelId={requestedCancelId}
         onDismissCancelRequest={() => setRequestedCancelId(null)}
         onClose={() => {
           setRequestedCancelId(null);
-          closeDetailDrawer();
+          closeBookingDetails();
         }}
         onEdit={(b) => {
-          closeDetailDrawer();
+          closeBookingDetails();
           openEditDialog(b);
         }}
         onCheckIn={handleCheckIn}

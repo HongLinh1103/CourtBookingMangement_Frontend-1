@@ -1,6 +1,10 @@
+import { Link } from 'react-router';
+import { paths } from '@/app/router/paths';
+import { useAuthorization } from '@/features/auth/authorization';
+import { PERMISSIONS as P } from '@/shared/constants/permissions';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Banknote, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import dayjs from '@/lib/dayjs';
@@ -11,7 +15,7 @@ import type { ApiErrorShape } from '@/types/api';
 import {
   getBranchBooking, type BookingPaymentMethod, type BranchBookingListItem,
 } from '../api/branch-bookings.api';
-import { formatBookingMoney, formatPlayDate, paymentLabels, statusLabels } from '../booking-display';
+import { formatBookingMoney, formatPlayDate, paymentLabels, paymentStatusLabels } from '../booking-display';
 
 const formatSlotTime = (start: string, end: string) => `${start.slice(0, 5)} – ${end.slice(0, 5)}`;
 
@@ -41,30 +45,17 @@ export function BookingError({ status, retry }: { status?: number; retry: () => 
   );
 }
 
-const statusToneMap: Record<string, { badge: string; dot: string }> = {
-  CONFIRMED: { badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80', dot: 'bg-emerald-500' },
-  COMPLETED: { badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80', dot: 'bg-emerald-500' },
-  CHECKED_IN: { badge: 'bg-teal-50 text-teal-700 ring-teal-200/80', dot: 'bg-teal-500' },
-  PENDING_PAYMENT: { badge: 'bg-amber-50 text-amber-800 ring-amber-200/80', dot: 'bg-amber-500' },
-  PAYMENT_REVIEW: { badge: 'bg-amber-50 text-amber-800 ring-amber-200/80', dot: 'bg-amber-500' },
-  CANCELLED: { badge: 'bg-rose-50 text-rose-700 ring-rose-200/80', dot: 'bg-rose-500' },
-  EXPIRED: { badge: 'bg-rose-50 text-rose-700 ring-rose-200/80', dot: 'bg-rose-500' },
-  REFUNDED: { badge: 'bg-sky-50 text-sky-700 ring-sky-200/80', dot: 'bg-sky-500' },
-  PENDING: { badge: 'bg-slate-100 text-slate-700 ring-slate-200', dot: 'bg-slate-400' },
-};
-
 function BookingStatus({ booking }: { booking: BranchBookingListItem }) {
-  const status = booking.bookingStatus;
-  const tone = statusToneMap[status] ?? statusToneMap.PENDING;
+  const paid = booking.paymentStatus === 'PAID';
   return (
     <span
       className={cn(
         'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset',
-        tone.badge,
+        paid ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-amber-50 text-amber-800 ring-amber-200',
       )}
     >
-      <span aria-hidden className={cn('size-1.5 rounded-full', tone.dot)} />
-      {statusLabels[status] ?? status}
+      <span aria-hidden className={cn('size-1.5 rounded-full', paid ? 'bg-emerald-500' : 'bg-amber-500')} />
+      {paymentStatusLabels[paid ? 'PAID' : 'UNPAID']}
     </span>
   );
 }
@@ -86,7 +77,6 @@ const columns: { label: string; number?: boolean; value: (booking: BranchBooking
     )) : '—',
   },
   { label: 'Tổng tiền', number: true, value: (b) => formatBookingMoney(b.totalAmount) },
-  { label: 'Doanh thu', number: true, value: (b) => formatBookingMoney(b.revenueAmount) },
   { label: 'Phương thức thanh toán', value: (b) => b.paymentMethod ? paymentLabels[b.paymentMethod as BookingPaymentMethod] ?? b.paymentMethod : '—' },
   { label: 'Trạng thái', value: (b) => <BookingStatus booking={b} /> },
 ];
@@ -107,6 +97,29 @@ function BookingFields({ booking, excludeCode = false }: { booking: BranchBookin
         </div>
       ))}
     </dl>
+  );
+}
+
+function BookingActions({ booking }: { booking: BranchBookingListItem }) {
+  const { hasPermission, hasAllPermissions } = useAuthorization();
+  const params = new URLSearchParams({ branchId: booking.branchId, bookingId: booking.bookingId });
+  if (booking.slots[0]) params.set('date', booking.slots[0].bookingDate);
+  const destination = `${paths.courtStatus}?${params}`;
+  const actions = [
+    { label: 'Thanh toán', icon: Banknote, visible: booking.paymentStatus === 'UNPAID' && hasPermission(P.PAYMENT_CREATE) },
+    { label: 'Sửa đặt sân', icon: Pencil, visible: hasPermission(P.BOOKING_UPDATE) },
+    { label: 'Xóa đặt sân', icon: Trash2, visible: hasAllPermissions([P.BOOKING_CANCEL, P.BOOKING_STATUS_UPDATE]) },
+  ];
+
+  return (
+    <div className="flex items-center gap-1">
+      {actions.filter(({ visible }) => visible).map(({ label, icon: Icon }) => (
+        <Link key={label} to={destination} aria-label={label} title={label}
+          className="grid size-9 shrink-0 place-items-center rounded-md border border-slate-200 hover:bg-slate-100">
+          <Icon aria-hidden className="size-4" />
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -132,6 +145,7 @@ export function BookingResults({ items, onOpen }: {
               {columns.map(({ label, number }) => (
                 <th key={label} scope="col" className={cn('whitespace-nowrap border-b border-slate-200 px-3.5 py-3.5 2xl:px-4', number && 'text-right')}>{label}</th>
               ))}
+              <th scope="col" className="px-3.5">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -148,6 +162,7 @@ export function BookingResults({ items, onOpen }: {
                     {label === 'Mã đặt sân' ? codeButton(booking) : value(booking)}
                   </td>
                 ))}
+                <td className="border-b border-slate-100 px-3.5"><BookingActions booking={booking} /></td>
               </tr>
             ))}
           </tbody>
@@ -158,6 +173,7 @@ export function BookingResults({ items, onOpen }: {
           <li key={booking.bookingId} className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
             <h2 className="mb-3 border-b border-slate-100 pb-2.5">{codeButton(booking)}</h2>
             <BookingFields booking={booking} excludeCode />
+            <div className="mt-3"><BookingActions booking={booking} /></div>
           </li>
         ))}
       </ul>

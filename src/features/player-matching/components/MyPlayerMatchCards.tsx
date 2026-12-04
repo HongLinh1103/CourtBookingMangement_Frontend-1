@@ -111,11 +111,12 @@ const MatchCardDetails = ({
         </div>
         {children}
       </div>
-      <div className={`mt-5 grid gap-2 ${additionalAction ? 'sm:grid-cols-2' : ''}`}>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant={viewDetailsPrimary ? 'primary' : 'outline'}
-          className={`w-full ${viewDetailsPrimary ? '' : 'border-line'}`}
+          size="sm"
+          className={`px-2.5 ${viewDetailsPrimary ? '' : 'border-line'}`}
           onClick={() => onViewDetails(matchId)}
         >
           {viewDetailsLabel ?? t('playerMatch.myMatches.viewDetails')}
@@ -169,6 +170,7 @@ const MatchStatusBadge = ({ status }: { status: string }) => {
     DRAFT: 'muted',
     OPEN: 'info',
     FULL: 'secondary',
+    LOCKED: 'secondary',
     COMPLETED: 'muted',
     CANCELLED: 'destructive',
   };
@@ -254,22 +256,26 @@ export const HostedPlayerMatchCard = ({
   onReviewRequests,
   onEditDraft,
   onRequestLifecycleAction,
+  onSetRoomLock,
+  lockPending,
 }: {
   match: HostedPlayerMatch;
   onViewDetails: (matchId: string) => void;
   onReviewRequests: (match: HostedPlayerMatch) => void;
   onEditDraft: (matchId: string) => void;
   onRequestLifecycleAction: (match: HostedPlayerMatch) => void;
+  onSetRoomLock: (id: string, locked: boolean) => void;
+  lockPending: boolean;
 }) => {
   const { t } = useTranslation();
   const isDraft = match.status.toUpperCase() === 'DRAFT';
-  const canCancel = ['DRAFT', 'OPEN', 'FULL'].includes(match.status.toUpperCase());
+  const canCancel = ['DRAFT', 'OPEN', 'LOCKED', 'FULL'].includes(match.status.toUpperCase());
   const lifecycleActions = isDraft ? (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="contents">
       <Button
         type="button"
         variant="outline"
-        className="w-full"
+        size="sm" className="px-2.5"
         onClick={() => onEditDraft(match.id)}
       >
         <Pencil aria-hidden="true" className="size-4" />
@@ -278,7 +284,7 @@ export const HostedPlayerMatchCard = ({
       <Button
         type="button"
         variant="outline"
-        className="w-full text-danger"
+        size="sm" className="px-2.5 text-danger"
         onClick={() => onRequestLifecycleAction(match)}
       >
         <X aria-hidden="true" className="size-4" />
@@ -289,7 +295,7 @@ export const HostedPlayerMatchCard = ({
     <Button
       type="button"
       variant="outline"
-      className="w-full text-danger"
+      size="sm" className="px-2.5 text-danger"
       onClick={() => onRequestLifecycleAction(match)}
     >
       <X aria-hidden="true" className="size-4" />
@@ -306,11 +312,11 @@ export const HostedPlayerMatchCard = ({
       viewDetailsPrimary={match.pendingRequestCount <= 0}
       additionalAction={
         match.pendingRequestCount > 0 || lifecycleActions ? (
-          <div className="space-y-2">
+          <div className="contents">
             {match.pendingRequestCount > 0 && !isDraft && (
               <Button
                 type="button"
-                className="w-full"
+                size="sm" className="px-2.5"
                 aria-label={t('playerMatch.joinRequests.review', {
                   count: match.pendingRequestCount,
                   title: match.title,
@@ -320,6 +326,12 @@ export const HostedPlayerMatchCard = ({
                 {t('playerMatch.joinRequests.reviewCount', {
                   count: match.pendingRequestCount,
                 })}
+              </Button>
+            )}
+            {(match.status === 'OPEN' || match.status === 'LOCKED') && !match.isFull && (
+              <Button type="button" variant="outline" size="sm" className="px-2.5" disabled={lockPending}
+                onClick={() => onSetRoomLock(match.id, match.status === 'OPEN')}>
+                {t(match.status === 'OPEN' ? 'playerMatch.myMatches.lockRoom' : 'playerMatch.myMatches.unlockRoom')}
               </Button>
             )}
             {lifecycleActions}

@@ -16,7 +16,7 @@ export const useRegisterMutation = () => {
   return useMutation<RegisterSuccessResponse, Error, RegisterRequest>({
     mutationFn: authApi.register,
     onSuccess: () => {
-      toast.success('Registration successful', 'Your account has been created. Please sign in.');
+      toast.success('Đăng ký thành công', 'Tài khoản đã được tạo. Vui lòng đăng nhập.');
       navigate(paths.login, { replace: true });
     },
     onError: (error) => {

@@ -23,6 +23,10 @@ vi.mock('react-i18next', async (importOriginal) => {
   };
 });
 
+vi.mock('@/features/auth/authorization', () => ({
+  useAuthorization: () => ({ hasPermission: () => true, hasAllPermissions: () => true }),
+}));
+
 vi.mock('@/hooks/useSocket', () => ({
   useSocket: vi.fn(),
 }));
@@ -59,6 +63,7 @@ const sampleItem: BranchBookingListItem = {
   currency: 'VND',
   paymentMethod: 'CASH',
   bookingStatus: 'CONFIRMED',
+  paymentStatus: 'PAID',
 };
 
 const samplePage: BranchBookingPage = {
@@ -149,7 +154,7 @@ it('filters via search input and Radix Select dropdowns, applies, and resets', a
   const searchInput = screen.getByPlaceholderText('Mã đặt sân, khách hàng hoặc sân');
   fireEvent.change(searchInput, { target: { value: 'Khoa' } });
 
-  await selectRadixOption('Trạng thái', 'Đã xác nhận');
+  await selectRadixOption('Trạng thái', 'Đã thanh toán');
   await selectRadixOption('Thanh toán', 'Tiền mặt');
   await selectRadixOption('Sắp xếp', 'Ngày đánh cũ nhất');
 
@@ -159,7 +164,7 @@ it('filters via search input and Radix Select dropdowns, applies, and resets', a
     expect(apiMocks.getBranchBookings).toHaveBeenLastCalledWith(
       expect.objectContaining({
         search: 'Khoa',
-        status: 'CONFIRMED',
+        status: 'PAID',
         paymentMethod: 'CASH',
         sort: 'playDateAsc',
       }),
@@ -192,4 +197,22 @@ it('opens detail sheet when clicking booking code and renders error/empty states
   await waitFor(() => {
     expect(apiMocks.getBranchBooking).toHaveBeenCalledWith('branch-1', 'bk-1', expect.any(AbortSignal));
   });
+});
+
+it('links booking icons to court status details and only offers payment for unpaid bookings', async () => {
+  apiMocks.getBranchBookings.mockResolvedValue({
+    ...samplePage,
+    items: [sampleItem, { ...sampleItem, bookingId: 'bk-2', bookingCode: 'BK-UNPAID', paymentStatus: 'UNPAID' }],
+  });
+  renderPage();
+
+  const region = within(await screen.findByRole('region', { name: 'Danh sách đặt sân' }));
+  const paid = within(region.getByRole('row', { name: /BK261201085339/ }));
+  const unpaid = within(region.getByRole('row', { name: /BK-UNPAID/ }));
+  expect(paid.queryByRole('link', { name: 'Thanh toán' })).toBeNull();
+  for (const label of ['Thanh toán', 'Sửa đặt sân', 'Xóa đặt sân']) {
+    expect(unpaid.getByRole('link', { name: label }).getAttribute('href'))
+      .toBe('/court-status?branchId=branch-1&bookingId=bk-2&date=2026-12-01');
+  }
+  expect(region.queryByRole('columnheader', { name: 'Doanh thu' })).toBeNull();
 });

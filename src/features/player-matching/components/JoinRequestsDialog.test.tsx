@@ -17,19 +17,16 @@ vi.mock('../hooks/usePlayerMatching', () => ({
   useRejectJoinRequest: () => ({ mutateAsync: vi.fn() }),
   usePlayerMatchJoinRequests: () => ({
     data: [
-      { requestId: 'first', fullName: 'First player', requestedAt: '2026-11-28T08:00:00Z' },
       { requestId: 'second', fullName: 'Second player', requestedAt: '2026-11-28T08:01:00Z' },
+      { requestId: 'first', fullName: 'First player', requestedAt: '2026-11-28T08:00:00Z' },
     ],
   }),
 }));
 
 afterEach(cleanup);
 
-it('approves the checked requests from one action and shows why the room is full failed', async () => {
-  approve.mockResolvedValueOnce(undefined).mockRejectedValueOnce({
-    status: 409,
-    code: 'MATCH_ROOM_FULL',
-  });
+it('approves the earliest selected request and stops when the room fills', async () => {
+  approve.mockResolvedValueOnce({ isFull: true });
   render(<JoinRequestsDialog
     match={{ id: 'room', title: 'Room', branchName: 'Branch', courtName: 'Court',
       matchDate: '2026-11-28', startTime: '19:00:00', endTime: '21:00:00' }}
@@ -41,9 +38,10 @@ it('approves the checked requests from one action and shows why the room is full
   fireEvent.click(screen.getByRole('checkbox', { name: 'playerMatch.joinRequests.selectAll' }));
   fireEvent.click(accept);
 
-  await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
-  expect(approve.mock.calls.map(([request]) => request.requestId)).toEqual(['first', 'second']);
-  expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'playerMatch.joinRequests.capacityConflict');
+  await waitFor(() => expect(approve).toHaveBeenCalledTimes(1));
+  expect(approve.mock.calls.map(([request]) => request.requestId)).toEqual(['first']);
+  expect(await screen.findByText('playerMatch.joinRequests.roomFilled')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'playerMatch.joinRequests.approveSelected' })).toBeNull();
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(toast.success).toHaveBeenCalledTimes(1);
 });

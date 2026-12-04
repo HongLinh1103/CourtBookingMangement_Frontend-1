@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { PasswordRecoveryDialog } from './PasswordRecoveryDialog';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +14,8 @@ import { useApiErrorMessage } from '@/hooks/useApiErrorMessage';
 export const LoginEmailForm = () => {
   const { t } = useTranslation();
   const toMessage = useApiErrorMessage();
-  const { mutate, isPending, error } = useLoginWithEmail();
+  const [recoveryToken, setRecoveryToken] = useState<string>();
+  const { mutate, isPending, error } = useLoginWithEmail(setRecoveryToken);
 
   const {
     register,
@@ -26,6 +29,7 @@ export const LoginEmailForm = () => {
   });
 
   return (
+    <>
     <form noValidate onSubmit={handleSubmit((values) => mutate(values))} className="space-y-5">
       <FormAlert message={toMessage(error)} />
 
@@ -57,5 +61,7 @@ export const LoginEmailForm = () => {
         {t('auth.login.submit')}
       </Button>
     </form>
+    {recoveryToken && <PasswordRecoveryDialog token={recoveryToken} close={() => setRecoveryToken(undefined)} />}
+    </>
   );
 };

@@ -1,18 +1,17 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Card, CardBody } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { GoogleButton } from '@/components/ui/google-button';
-import { OwnerAppBanner } from '@/components/common/OwnerAppBanner';
 import { LoginPhoneForm } from '@/features/auth/components/LoginPhoneForm';
 import { LoginEmailForm } from '@/features/auth/components/LoginEmailForm';
 import { paths } from '@/app/router/paths';
 
 export const LoginPage = () => {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'phone' | 'email'>('phone');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'phone' | 'email'>(params.get('method') === 'email' ? 'email' : 'phone');
 
   return (
     <AuthLayout title={t('auth.login.title')}>
@@ -48,13 +47,7 @@ export const LoginPage = () => {
         </Link>
       </p>
 
-      <div className="mt-5 w-full">
-        <GoogleButton />
-      </div>
 
-      <div className="mt-8 w-full">
-        <OwnerAppBanner />
-      </div>
     </AuthLayout>
   );
 };

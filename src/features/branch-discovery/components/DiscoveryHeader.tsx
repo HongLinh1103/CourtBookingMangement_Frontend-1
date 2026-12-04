@@ -7,7 +7,7 @@ import { useAuthStore } from '@/features/auth/store/auth.store';
 import { useBranchSearchStore } from '../store/branch-search.store';
 import { CurrentUserMenu } from '@/shared/components/current-user';
 
-export const DiscoveryHeader = ({ wide = false }: { wide?: boolean }) => {
+export const DiscoveryHeader = () => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
   const { searchQuery, setSearchQuery } = useBranchSearchStore();
 
@@ -31,7 +31,7 @@ export const DiscoveryHeader = ({ wide = false }: { wide?: boolean }) => {
   return (
     <header className="border-line bg-surface/95 sticky top-[env(safe-area-inset-top,0px)] z-30 w-full border-b shadow-xs backdrop-blur-md transition-shadow">
       <div
-        className={`mx-auto flex h-18 items-center justify-between gap-3 ${wide ? 'max-w-[100rem] px-3 sm:px-4 lg:px-6' : 'max-w-7xl px-4 sm:px-6 lg:px-8'}`}
+        className="customer-page-frame flex h-18 items-center justify-between gap-3"
       >
         {/* Left: Brand Logo */}
         <Link
@@ -64,7 +64,7 @@ export const DiscoveryHeader = ({ wide = false }: { wide?: boolean }) => {
                 to={paths.register}
                 className="text-content-primary hover:text-brand-600 rounded-lg px-2 py-2 text-sm font-bold transition-colors sm:px-3 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
               >
-                Register
+                {'Đăng ký'}
               </Link>
               <span className="text-line-strong select-none" aria-hidden="true">
                 |
@@ -74,7 +74,7 @@ export const DiscoveryHeader = ({ wide = false }: { wide?: boolean }) => {
                 className="bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-bold sm:px-4 text-white shadow-xs transition-transform focus-visible:outline-3 focus-visible:outline-[var(--color-focus)] active:scale-95"
               >
                 <UserIcon className="size-4" aria-hidden="true" />
-                Login
+                {'Đăng nhập'}
               </Link>
             </div>
           )}
@@ -82,7 +82,7 @@ export const DiscoveryHeader = ({ wide = false }: { wide?: boolean }) => {
       </div>
 
       {/* Mobile Search Input */}
-      <div className="border-line/60 border-t px-4 py-2.5 md:hidden">
+      <div className="customer-page-frame border-line/60 border-t py-2.5 md:hidden">
         <form onSubmit={handleSearchSubmit} className="relative flex items-center">
           <Search
             aria-hidden="true"

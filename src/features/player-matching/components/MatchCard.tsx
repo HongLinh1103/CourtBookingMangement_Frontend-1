@@ -35,6 +35,11 @@ const statusConfig: Record<
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dotClass: 'bg-emerald-500',
   },
+  LOCKED: {
+    label: 'Đã khóa',
+    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    dotClass: 'bg-blue-500',
+  },
   FULL: {
     label: 'FULL',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { DiscoveryHeader } from '@/features/branch-discovery/components/DiscoveryHeader';
 import { MatchFilters } from '../components/MatchFilters';
@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { PlayerMatchDetailDialog } from '../components/PlayerMatchDetailDialog';
 import { useJoinPlayerMatch, usePersonalizedPlayerMatchSearch } from '../hooks/usePlayerMatching';
+import { playerMatchingApi } from '../api/player-matching.api';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { toast } from '@/lib/toast';
 import type {
@@ -60,6 +61,28 @@ export const DiscoverMatchesPage = () => {
   const [retryRequest, setRetryRequest] = useState<PersonalizedPlayerMatchSearchRequest>();
   const [lastSuccessfulSearch, setLastSuccessfulSearch] =
     useState<PersonalizedPlayerMatchSearchRequest>();
+
+  useEffect(() => {
+    if (!lastSuccessfulSearch || discoveryMode !== 'personalized') return;
+    let active = true;
+    let refreshing = false;
+    const interval = window.setInterval(async () => {
+      if (refreshing || document.visibilityState !== 'visible') return;
+      refreshing = true;
+      try {
+        const response = await playerMatchingApi.searchPersonalizedPlayerMatches(lastSuccessfulSearch);
+        if (active) setPersonalizedResponse(response);
+      } catch {
+        // Keep the current results when a background refresh fails.
+      } finally {
+        refreshing = false;
+      }
+    }, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [discoveryMode, lastSuccessfulSearch]);
 
   const handleJoinMatch = (match: PlayerMatchJoinPreview) => {
     if (!isAuthenticated) {
@@ -197,10 +220,10 @@ export const DiscoverMatchesPage = () => {
   return (
     <div className="bg-surface selection:bg-brand-100 selection:text-brand-900 flex min-h-screen flex-col font-sans">
       {/* Top Header */}
-      <DiscoveryHeader wide />
+      <DiscoveryHeader />
 
       {/* Main Container */}
-      <main className="mx-auto w-full max-w-[100rem] flex-1 space-y-6 px-3 py-6 sm:px-4 lg:px-6">
+      <main className="customer-page-frame flex-1 space-y-6 py-6">
         {/* Navigation Breadcrumb & Back Link */}
         <div className="text-content-secondary flex items-center gap-2 text-xs font-semibold">
           <Link
@@ -329,7 +352,7 @@ export const DiscoverMatchesPage = () => {
 
       {/* Footer */}
       <footer className="border-line bg-surface mt-16 border-t py-8">
-        <div className="text-content-secondary mx-auto max-w-[100rem] px-3 text-center text-xs sm:px-4 lg:px-6">
+        <div className="text-content-secondary customer-page-frame text-center text-xs">
           <p>{t('playerMatch.discovery.footer')}</p>
         </div>
       </footer>

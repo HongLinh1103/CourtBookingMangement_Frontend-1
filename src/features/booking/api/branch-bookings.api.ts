@@ -3,6 +3,7 @@ import { request } from '@/lib/axios';
 export type BookingPeriod = 'day' | 'week' | 'month';
 export type BookingSort = 'playDateDesc' | 'playDateAsc';
 export type BookingPaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'MOMO' | 'SEPAY';
+export type BranchBookingPaymentStatus = 'PAID' | 'UNPAID';
 export type BranchBookingStatus =
   | 'PENDING'
   | 'PENDING_PAYMENT'
@@ -20,7 +21,7 @@ export interface BranchBookingListParams {
   date: string;
   page: number;
   pageSize: number;
-  status?: BranchBookingStatus;
+  status?: BranchBookingPaymentStatus;
   paymentMethod?: BookingPaymentMethod;
   search?: string;
   sort: BookingSort;
@@ -49,6 +50,7 @@ export interface BranchBookingListItem {
   currency: 'VND';
   paymentMethod: string | null;
   bookingStatus: BranchBookingStatus;
+  paymentStatus: BranchBookingPaymentStatus;
 }
 
 export interface BranchBookingPage {

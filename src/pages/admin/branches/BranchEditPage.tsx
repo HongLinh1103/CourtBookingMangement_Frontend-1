@@ -18,7 +18,7 @@ export const BranchEditPage: React.FC = () => {
   const navigate = useNavigate();
   const permissions = useBranchPermissions();
 
-  const { data: branch, isLoading, isError, error, refetch } = useBranchDetail(id);
+  const { data: branch, isLoading, isError, error, refetch } = useBranchDetail(id, true);
   const initialData = useMemo(() => branch ? toBranchEditForm(branch) : null, [branch]);
   const { mutateAsync: updateBranchMutation, isPending } = useUpdateBranch();
 

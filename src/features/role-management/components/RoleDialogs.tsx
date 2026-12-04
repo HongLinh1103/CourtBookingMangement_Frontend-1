@@ -1,3 +1,4 @@
+import { queryKeys } from '@/lib/query-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -156,7 +157,10 @@ const RoleForm = ({ mode, role, onClose, onCreated }: RoleFormProps) => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ROLE_QUERY_KEYS.lists() });
       if (isEditing && role) {
-        await queryClient.invalidateQueries({ queryKey: ROLE_QUERY_KEYS.detail(role.id) });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ROLE_QUERY_KEYS.detail(role.id) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.auth.me }),
+        ]);
       } else {
         onCreated?.();
       }

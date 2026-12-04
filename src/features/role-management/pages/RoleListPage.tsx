@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Eye, Pencil, Plus, Search, Shield } from 'lucide-react';
+import { Eye, Pencil, Search, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   FilterPanel,
@@ -13,8 +13,8 @@ import {
   TableSkeleton,
   tableStyles,
 } from '@/components/management';
-import { useAuthorization } from '@/features/auth/authorization';
-import { PERMISSIONS } from '@/shared/constants/permissions';
+
+
 import { useLocaleFormatters } from '@/hooks/useLocaleFormatters';
 import type { ApiErrorShape, PaginationMetadata } from '@/types/api';
 import { getRoles } from '../api/role.api';
@@ -23,7 +23,6 @@ import type { Role, RoleSearchRequest } from '../types/role.types';
 import { RoleDetailDialog, RoleFormDialog } from '../components/RoleDialogs';
 
 type RoleDialogState =
-  | { type: 'create' }
   | { type: 'detail' | 'edit'; role: Role }
   | null;
 
@@ -43,8 +42,7 @@ const getTraceId = (error: unknown) =>
 export const RoleListPage = () => {
   const { t } = useTranslation();
   const { formatDate } = useLocaleFormatters();
-  const { hasPermission } = useAuthorization();
-  const canAddRole = hasPermission(PERMISSIONS.ROLE_UPDATE);
+
   const [searchInput, setSearchInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [pageNumber, setPageNumber] = useState(1);
@@ -109,11 +107,6 @@ export const RoleListPage = () => {
         title={t('role.title')}
         description={t('role.description')}
         badge={metadata ? t('role.roleCount', { count: metadata.totalCount }) : undefined}
-        actions={canAddRole && (
-          <Button type="button" onClick={() => setDialog({ type: 'create' })}>
-            <Plus className="size-4" aria-hidden /> {t('role.actions.create')}
-          </Button>
-        )}
       />
 
       <FilterPanel
@@ -186,9 +179,6 @@ export const RoleListPage = () => {
         />
       )}
 
-      {dialog?.type === 'create' && canAddRole && (
-        <RoleFormDialog mode="create" onClose={closeDialog} onCreated={clearSearch} />
-      )}
       {dialog?.type === 'edit' && (
         <RoleFormDialog
           key={dialog.role.id}

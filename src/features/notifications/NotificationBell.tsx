@@ -1,3 +1,4 @@
+import { MatchNotificationBell } from './MatchNotificationBell';
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -35,13 +36,13 @@ interface NotificationBellProps {
 }
 
 export function NotificationBell({ variant = 'contrast' }: NotificationBellProps = {}) {
-  const { hasPermission } = useAuthorization();
+  const { hasPermission, hasRole } = useAuthorization();
   const userId = useAuthStore((state) =>
     state.hasHydrated && state.isAuthenticated() ? state.user?.id : undefined,
   );
   return userId && hasPermission(PERMISSIONS.NOTIFICATION_VIEW) ? (
     <BookingNotificationBell userId={userId} variant={variant} />
-  ) : null;
+  ) : userId && hasRole('CUSTOMER') ? <MatchNotificationBell userId={userId} /> : null;
 }
 
 function BellListSkeleton({ label }: { label: string }) {

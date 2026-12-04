@@ -56,7 +56,16 @@ export const CurrentUserMenu = ({ variant = 'contrast' }: CurrentUserMenuProps) 
   const fullName = user?.fullName?.trim() || t('account.user');
   const secondary = user?.email || user?.phoneNumber || '';
   const roleKey = getCurrentUserRole(user);
-  const roleLabel = t(`account.roles.${roleKey}`);
+  const roleCodes = {
+    admin: ['ADMIN'],
+    branchOwner: ['BRANCH_OWNER'],
+    branchManager: ['BRANCH_MANAGER'],
+    staff: ['STAFF', 'RECEPTIONIST'],
+    customer: ['CUSTOMER'],
+    user: user?.roles ?? [],
+  };
+  const roleLabel = roleCodes[roleKey].map((code) => user?.roleNames?.[code]?.trim())
+    .find(Boolean) ?? t(`account.roles.${roleKey}`);
   const isCustomer = hasRole('CUSTOMER');
   const canAccessDashboard = canOpenManagementDashboard(user);
   const canViewBookings = canManageBranchBookings(user);

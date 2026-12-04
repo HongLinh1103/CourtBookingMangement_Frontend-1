@@ -114,7 +114,7 @@ export const HomePage: React.FC = () => {
       <DiscoveryHeader />
 
       {/* Main Content Body */}
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="customer-page-frame flex-1 space-y-8 py-6">
         {/* Hero Section with Search Hero Bar */}
         <HomeHeroSection
           filters={{
@@ -213,7 +213,7 @@ export const HomePage: React.FC = () => {
 
       {/* Footer */}
       <footer className="border-line bg-surface mt-16 border-t py-10">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="customer-page-frame">
           <div className="text-content-secondary flex flex-col items-center justify-between gap-4 text-xs sm:flex-row">
             <div className="flex items-center gap-2">
               <img src="/ln-badmintion.svg" alt="" className="size-6" />

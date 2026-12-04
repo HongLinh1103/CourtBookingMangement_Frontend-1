@@ -1,3 +1,4 @@
+import { usePlayerMatchDetail } from '../hooks/usePlayerMatching';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -24,6 +25,7 @@ import {
 } from '../components/MyPlayerMatchCards';
 import {
   useCancelPlayerMatch,
+  useSetRoomLock,
   useCancelPlayerMatchJoinRequest,
   useHostedPlayerMatches,
   useParticipatingPlayerMatches,
@@ -174,6 +176,15 @@ const HostedMatchesPanel = ({ onViewDetails }: { onViewDetails: (id: string) => 
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const cancelMatch = useCancelPlayerMatch();
+  const roomLock = useSetRoomLock();
+  const setRoomLock = async (id: string, locked: boolean) => {
+    try {
+      await roomLock.mutateAsync({ id, locked });
+      toast.success(t(locked ? 'playerMatch.myMatches.roomLocked' : 'playerMatch.myMatches.roomUnlocked'));
+    } catch (error) {
+      toast.error(t('playerMatch.myMatches.roomLockFailed'), getErrorMessage(error));
+    }
+  };
   const actionPending = cancelMatch.isPending;
   const query = useHostedPlayerMatches({
     status: status || undefined,
@@ -227,7 +238,9 @@ const HostedMatchesPanel = ({ onViewDetails }: { onViewDetails: (id: string) => 
             { value: '', label: t('playerMatch.myMatches.allStatuses') },
             { value: 'DRAFT', label: t('playerMatch.myMatches.status.draft') },
             { value: 'OPEN', label: t('playerMatch.myMatches.status.open') },
+            { value: 'LOCKED', label: t('playerMatch.myMatches.status.locked') },
             { value: 'FULL', label: t('playerMatch.myMatches.status.full') },
+            { value: 'EXPIRED', label: t('playerMatch.myMatches.status.expired') },
             { value: 'COMPLETED', label: t('playerMatch.myMatches.status.completed') },
             { value: 'CANCELLED', label: t('playerMatch.myMatches.status.cancelled') },
           ]}
@@ -318,6 +331,8 @@ const HostedMatchesPanel = ({ onViewDetails }: { onViewDetails: (id: string) => 
                 match={match}
                 onViewDetails={onViewDetails}
                 onReviewRequests={setSelectedMatchForRequests}
+                onSetRoomLock={(id, locked) => void setRoomLock(id, locked)}
+                lockPending={roomLock.isPending}
                 onEditDraft={(id) => {
                   setCreateDialogOpen(false);
                   setEditingDraftId(id);
@@ -339,6 +354,7 @@ const HostedMatchesPanel = ({ onViewDetails }: { onViewDetails: (id: string) => 
         />
       )}
       <JoinRequestsDialog
+        key={selectedMatchForRequests?.id}
         match={selectedMatchForRequests}
         open={Boolean(selectedMatchForRequests)}
         onOpenChange={(open) => {
@@ -481,7 +497,9 @@ const ParticipatingMatchesPanel = ({
           options={[
             { value: '', label: t('playerMatch.myMatches.allStatuses') },
             { value: 'OPEN', label: t('playerMatch.myMatches.status.open') },
+            { value: 'LOCKED', label: t('playerMatch.myMatches.status.locked') },
             { value: 'FULL', label: t('playerMatch.myMatches.status.full') },
+            { value: 'EXPIRED', label: t('playerMatch.myMatches.status.expired') },
             { value: 'COMPLETED', label: t('playerMatch.myMatches.status.completed') },
             { value: 'CANCELLED', label: t('playerMatch.myMatches.status.cancelled') },
           ]}
@@ -632,6 +650,14 @@ export const MyPlayerMatchesPage = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedMatchId, setSelectedMatchId] = useState<string>();
+  const reviewId = searchParams.get('review') ?? undefined;
+  const review = usePlayerMatchDetail(reviewId);
+  const notificationMatch = searchParams.get('match') ?? undefined;
+  const closeNotification = (key: string) => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    next.delete(key);
+    return next;
+  }, { replace: true });
   const activeTab: MatchesTab =
     searchParams.get('tab') === 'participating' ? 'participating' : 'hosted';
 
@@ -651,7 +677,7 @@ export const MyPlayerMatchesPage = () => {
   return (
     <div className="bg-surface-muted/50 text-content-primary flex min-h-screen flex-col">
       <DiscoveryHeader />
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main className="customer-page-frame flex-1 space-y-6 py-6 sm:py-8">
         <div className="text-content-secondary flex items-center gap-2 text-xs font-semibold">
           <button
             type="button"
@@ -699,13 +725,18 @@ export const MyPlayerMatchesPage = () => {
           </TabsContent>
         </Tabs>
         <PlayerMatchDetailDialog
-          matchId={selectedMatchId}
-          open={Boolean(selectedMatchId)}
+          matchId={selectedMatchId ?? notificationMatch}
+          open={Boolean(selectedMatchId ?? notificationMatch)}
           onOpenChange={(open) => {
-            if (!open) setSelectedMatchId(undefined);
+            if (!open) { setSelectedMatchId(undefined); closeNotification('match'); }
           }}
         />
       </main>
+      {reviewId && review.data && <JoinRequestsDialog
+        match={{ ...review.data, id: reviewId }}
+        open
+        onOpenChange={(open) => { if (!open) closeNotification('review'); }}
+      />}
     </div>
   );
 };

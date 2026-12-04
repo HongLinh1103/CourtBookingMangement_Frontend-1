@@ -1,3 +1,4 @@
+import { accountEmailPattern, accountNamePattern, accountPhonePattern, accountTaxPattern } from '@/lib/account-validation';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +81,11 @@ export const OwnerFormDialog = ({ owner, onClose }: OwnerFormDialogProps) => {
     onSuccess: invalidateOwnerData,
     onError: (error) => {
       const details = getMutationError(error);
+      if (isRecord(error) && error.code === 'Owner.PhoneAlreadyExists') {
+        const message = 'Số điện thoại đã được chủ sân hoặc khách hàng khác sử dụng.';
+        setFormErrors({ phoneNumber: message });
+        return;
+      }
       setFormErrors(details.fields);
       toast.error(
         t('ownerManagement.saveErrorTitle'),
@@ -95,6 +101,11 @@ export const OwnerFormDialog = ({ owner, onClose }: OwnerFormDialogProps) => {
     onSuccess: invalidateOwnerData,
     onError: (error) => {
       const details = getMutationError(error);
+      if (isRecord(error) && error.code === 'Owner.PhoneAlreadyExists') {
+        const message = 'Số điện thoại đã được chủ sân hoặc khách hàng khác sử dụng.';
+        setFormErrors({ phoneNumber: message });
+        return;
+      }
       setFormErrors(details.fields);
       toast.error(
         t('ownerManagement.saveErrorTitle'),
@@ -112,18 +123,19 @@ export const OwnerFormDialog = ({ owner, onClose }: OwnerFormDialogProps) => {
     const isActive = formData.get('isActive') === 'on';
     const errors: OwnerFormErrors = {};
 
-    if (!businessName) errors.businessName = t('ownerManagement.businessRequired');
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-    setFormErrors({});
-
-    const request = { businessName, taxId: taxId || undefined, isActive };
     const fullName = String(formData.get('fullName') ?? '').trim();
-    const email = String(formData.get('email') ?? '').trim();
+    const email = String(formData.get('email') ?? '');
     const phoneNumber = String(formData.get('phoneNumber') ?? '').trim();
     const initialPassword = String(formData.get('initialPassword') ?? '');
+    if (!businessName) errors.businessName = t('ownerManagement.businessRequired');
+    if (!accountNamePattern.test(fullName)) errors.fullName = t('auth.errors.nameLettersOnly');
+    if (!accountEmailPattern.test(email)) errors.email = t('auth.errors.emailRules');
+    if (!accountPhonePattern.test(phoneNumber)) errors.phoneNumber = t('auth.errors.phoneInvalid');
+    if (taxId && !accountTaxPattern.test(taxId)) errors.taxId = t('auth.errors.taxDigitsOnly');
+    if ((!owner || initialPassword) && (initialPassword.length < 8 || new TextEncoder().encode(initialPassword).length > 72)) errors.initialPassword = t('auth.errors.accountPassword');
+    setFormErrors(errors);
+    if (Object.keys(errors).length) return;
+    const request = { businessName, taxId: taxId || undefined, isActive };
     if (owner) {
       updateMutation.mutate({
         id: owner.id,
@@ -331,6 +343,11 @@ export const DeleteOwnerDialog = ({ owner, onClose }: OwnerDialogProps) => {
     },
     onError: (error) => {
       const details = getMutationError(error);
+      if (isRecord(error) && error.code === 'Owner.PhoneAlreadyExists') {
+        const message = 'Số điện thoại đã được chủ sân hoặc khách hàng khác sử dụng.';
+        setFormErrors({ phoneNumber: message });
+        return;
+      }
       toast.error(
         t('ownerManagement.deleteErrorTitle'),
         details.message || t('ownerManagement.deleteError'),

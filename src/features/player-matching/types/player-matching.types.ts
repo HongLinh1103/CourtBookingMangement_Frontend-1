@@ -5,7 +5,7 @@ export type SkillLevel =
 
 export type MatchGender = 'All' | 'Male' | 'Female' | 'Mixed' | 'Any';
 
-export type MatchStatus = 'DRAFT' | 'OPEN' | 'FULL' | 'CANCELLED' | 'EXPIRED';
+export type MatchStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'FULL' | 'CANCELLED' | 'EXPIRED';
 
 export const PLAYER_MATCH_SKILL_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'PROFESSIONAL'] as const;
 export type PlayerMatchSkillLevel = (typeof PLAYER_MATCH_SKILL_LEVELS)[number];

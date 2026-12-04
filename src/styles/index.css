@@ -184,3 +184,9 @@
   -webkit-backdrop-filter: grayscale(30%);
   pointer-events: none;
 }
+.customer-page-frame {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding-inline: 16px;
+}

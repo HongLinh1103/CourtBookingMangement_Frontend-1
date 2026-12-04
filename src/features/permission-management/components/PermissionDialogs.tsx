@@ -154,9 +154,11 @@ export const PermissionFormDialog = ({
       }
 
       const safeMessage =
-        details.status !== undefined && details.status >= 500
+        details.message === 'error.network'
+          ? t('auth.errors.network')
+          : details.status !== undefined && details.status >= 500
           ? t(isEditing ? 'permission.error.update' : 'permission.error.create')
-          : details.message ||
+          : (details.message ? t(details.message, { defaultValue: details.message }) : '') ||
             t(isEditing ? 'permission.error.update' : 'permission.error.create');
       setFormError(unknownFields.join(' ') || (!hasKnownField ? safeMessage : ''));
       toast.error(t('permission.saveErrorTitle'), safeMessage);
@@ -417,7 +419,7 @@ export const DeletePermissionDialog = ({
         ? details.message || t('permission.delete.inUseError')
         : details.status !== undefined && details.status >= 500
           ? t('permission.error.delete')
-          : details.message || t('permission.error.delete');
+          : (details.message ? t(details.message, { defaultValue: details.message }) : '') || t('permission.error.delete');
       toast.error(t('permission.delete.errorTitle'), message);
     },
   });

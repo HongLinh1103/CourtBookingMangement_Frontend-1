@@ -598,6 +598,11 @@
       "sending": "Sending request..."
     },
     "myMatches": {
+      "lockRoom": "Lock room",
+      "unlockRoom": "Reopen room",
+      "roomLocked": "Room locked",
+      "roomUnlocked": "Room reopened",
+      "roomLockFailed": "Could not update the room status",
       "title": "My Matches",
       "subtitle": "Manage matches you host or participate in.",
       "discoverMatches": "Discover matches",
@@ -613,6 +618,8 @@
       "participationStatus": "Request status",
       "matchStatus": "Match status",
       "status": {
+        "expired": "Expired",
+        "locked": "Locked",
         "draft": "Draft",
         "open": "Open",
         "full": "Full",
@@ -669,6 +676,7 @@
       "cancelRequestChanged": "This request is no longer pending. The match list has been refreshed."
     },
     "joinRequests": {
+      "roomFilled": "The room is full. You can reject the remaining requests.",
       "applicantDetails": "View applicant details",
       "notShared": "Not shared",
       "requestedTime": "Requested time",
@@ -850,6 +858,19 @@
     }
   },
   "account": {
+    "changePassword": {
+      "title": "Change password",
+      "description": "You will return to the sign-in page after changing your password.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "incorrect": "Your current password is incorrect.",
+      "failed": "Could not change your password. Please try again.",
+      "mismatch": "The new passwords do not match.",
+      "length": "The new password must have at least 8 characters and at most 72 bytes.",
+      "same": "The new password must differ from your current password.",
+      "save": "Save"
+    },
     "user": "User",
     "loading": "Loading account",
     "openMenuFor": "Open account menu for {{name}}",
@@ -1380,6 +1401,11 @@
       "dialCode": "Country dial code"
     },
     "errors": {
+      "emailRules": "Email needs a 6?30 character username and a valid domain suffix.",
+      "nameNoNumbers": "Full name must not contain numbers.",
+      "nameLettersOnly": "Full name may contain only letters and spaces.",
+      "taxDigitsOnly": "Tax ID must contain only digits.",
+      "accountPassword": "Password requires at least 8 characters and at most 72 bytes.",
       "phoneRequired": "Enter a phone number to continue",
       "phoneInvalid": "Phone number must be 9–10 digits",
       "emailRequired": "Enter an email to continue",

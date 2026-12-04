@@ -1,3 +1,4 @@
+import { accountEmailPattern, accountNamePattern, accountPhonePattern } from '@/lib/account-validation';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -41,15 +42,22 @@ export const CreateUserDialog = ({
     if (isSubmitting) return;
 
     const form = new FormData(event.currentTarget);
-    const email = String(form.get('email')).trim();
+    const email = String(form.get('email'));
+    const fullName = String(form.get('fullName')).trim();
+    const phoneNumber = String(form.get('phoneNumber')).trim();
+    const password = String(form.get('password'));
+    if (!accountNamePattern.test(fullName)) return setError(t('auth.errors.nameLettersOnly'));
+    if (!accountEmailPattern.test(email)) return setError(t('auth.errors.emailRules'));
+    if ((needsPhone || phoneNumber) && !accountPhonePattern.test(phoneNumber)) return setError(t('auth.errors.phoneInvalid'));
+    if (password.length < 8 || new TextEncoder().encode(password).length > 72) return setError(t('auth.errors.accountPassword'));
     setError(undefined);
     setIsSubmitting(true);
     try {
       await provisionUser({
-        fullName: String(form.get('fullName')).trim(),
+        fullName,
         email,
-        phoneNumber: String(form.get('phoneNumber')).trim() || null,
-        password: String(form.get('password')),
+        phoneNumber: phoneNumber || null,
+        password,
         isActive: form.get('isActive') === 'true',
         roleIds: canAssignRoles ? roleIds : [],
       });
@@ -119,7 +127,6 @@ export const CreateUserDialog = ({
               name="password"
               label={t('userManagement.create.password')}
               autoComplete="new-password"
-              defaultValue="12345678"
               required
               minLength={8}
               maxLength={72}

@@ -59,12 +59,12 @@ it('loads the default branch once and resets pagination when switching branch or
   }));
   const pendingSignal = api.request.mock.lastCall?.[0].signal as AbortSignal;
 
-  act(() => result.current.updateFilters({ period: 'week', status: 'CONFIRMED' }));
+  act(() => result.current.updateFilters({ period: 'week', status: 'PAID' }));
   await waitFor(() => expect(result.current.bookings.data?.totalRecords).toBe(3));
   expect(pendingSignal.aborted).toBe(true);
   expect(api.request).toHaveBeenLastCalledWith(expect.objectContaining({
     url: '/api/branches/branch-b/bookings',
-    params: expect.objectContaining({ page: 1, period: 'week', status: 'CONFIRMED' }),
+    params: expect.objectContaining({ page: 1, period: 'week', status: 'PAID' }),
   }));
   expect(api.getMyBranches).toHaveBeenCalledTimes(1);
 });

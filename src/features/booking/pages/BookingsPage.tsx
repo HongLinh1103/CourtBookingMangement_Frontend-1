@@ -36,7 +36,7 @@ import {
 } from '../hooks/useBranchBookings';
 import type { BranchBookingListItem } from '../api/branch-bookings.api';
 import { BookingDetailSheet, BookingError, BookingResults } from '../components/BookingResults';
-import { formatBookingMoney, formatPlayDate, paymentLabels, statusLabels } from '../booking-display';
+import { formatBookingMoney, formatPlayDate, paymentLabels, paymentStatusLabels } from '../booking-display';
 
 const periods = { day: 'Ngày', week: 'Tuần', month: 'Tháng' } as const;
 const emptyFilters = { search: undefined, status: undefined, paymentMethod: undefined, sort: 'playDateDesc' } as const;
@@ -153,7 +153,7 @@ function BookingFiltersForm({
         onChange={(value) => setStatus(value === '__all__' ? '' : value)}
         options={[
           { value: '__all__', label: 'Tất cả trạng thái' },
-          ...branchBookingStatuses.map((item) => ({ value: item, label: statusLabels[item] })),
+          ...branchBookingStatuses.map((item) => ({ value: item, label: paymentStatusLabels[item] })),
         ]}
       />
 

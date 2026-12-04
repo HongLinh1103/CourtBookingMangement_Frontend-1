@@ -1,3 +1,4 @@
+import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -29,7 +30,10 @@ import {
 import { Field, FieldLabel, FieldShell } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TextInput } from '@/components/ui/text-input';
-import { ProfileAvatarEditor, type AvatarDraft } from '@/features/profile/components/ProfileAvatarEditor';
+import {
+  ProfileAvatarEditor,
+  type AvatarDraft,
+} from '@/features/profile/components/ProfileAvatarEditor';
 import { useApiErrorMessage } from '@/hooks/useApiErrorMessage';
 import { useMyProfile } from '@/features/profile/hooks/useMyProfile';
 import { useUpdateMyProfile } from '@/features/profile/hooks/useProfileMutations';
@@ -88,6 +92,7 @@ const MyProfilePage = () => {
   const getErrorMessage = useApiErrorMessage();
   const profileQuery = useMyProfile();
   const updateMutation = useUpdateMyProfile();
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [formError, setFormError] = useState('');
   const [saved, setSaved] = useState(false);
   const [avatarDraft, setAvatarDraft] = useState<AvatarDraft | null>(null);
@@ -170,7 +175,7 @@ const MyProfilePage = () => {
 
   if (profileQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6 py-4 sm:py-6" role="status">
+      <div className="space-y-6 py-4 sm:py-6" role="status">
         <span className="sr-only">{t('account.profilePage.loading')}</span>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3.5">
@@ -209,7 +214,7 @@ const MyProfilePage = () => {
 
   if (profileQuery.isError || !profileQuery.data) {
     return (
-      <div className="mx-auto max-w-4xl py-6">
+      <div className="py-6">
         <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200/90 bg-white p-10 text-center shadow-sm">
           <div className="grid size-14 place-items-center rounded-2xl border border-red-200 bg-red-50 text-red-600">
             <AlertTriangle aria-hidden className="size-7" />
@@ -247,22 +252,30 @@ const MyProfilePage = () => {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 py-4 sm:py-6">
+    <div className="space-y-6 py-4 sm:py-6">
+      {passwordDialogOpen && <ChangePasswordDialog onClose={() => setPasswordDialogOpen(false)} />}
       <header className="rounded-2xl border border-slate-200/90 bg-gradient-to-br from-emerald-50/75 via-white to-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-600 text-white shadow-xs">
+            <div className="bg-brand-600 grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-xs">
               <UserRound aria-hidden className="size-6 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                 {t('account.profilePage.title')}
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                {t('account.profilePage.description')}
-              </p>
+              <p className="mt-1 text-sm text-slate-600">{t('account.profilePage.description')}</p>
             </div>
           </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setPasswordDialogOpen(true)}
+          >
+            <LockKeyhole aria-hidden className="size-4" />
+            {t('Đặt lại mật khẩu')}
+          </Button>
         </div>
       </header>
 
@@ -363,11 +376,7 @@ const MyProfilePage = () => {
               <Button
                 type="submit"
                 className="rounded-xl"
-                disabled={
-                  !hasUnsavedChanges ||
-                  avatarUploadPending ||
-                  updateMutation.isPending
-                }
+                disabled={!hasUnsavedChanges || avatarUploadPending || updateMutation.isPending}
                 loading={updateMutation.isPending}
               >
                 <Save aria-hidden className="size-4" />
@@ -392,9 +401,7 @@ const MyProfilePage = () => {
               <AlertTriangle aria-hidden className="size-5" />
             </div>
             <DialogTitle>{t('account.profilePage.leaveTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('account.profilePage.leaveDescription')}
-            </DialogDescription>
+            <DialogDescription>{t('account.profilePage.leaveDescription')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button

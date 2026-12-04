@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 
 export const AppLayout = () => {
   const { pathname } = useLocation();
+  const isCustomerPage = pathname === paths.myProfile || pathname === paths.playerMatchingProfile;
   const isManagementWorkspace =
     pathname === paths.bookings ||
     pathname === paths.notifications ||
@@ -24,13 +25,17 @@ export const AppLayout = () => {
         isManagementWorkspace ? 'bg-surface-muted' : 'dashboard-canvas bg-surface',
       )}
     >
-      <WorkspaceHeader isManagementWorkspace={isManagementWorkspace} />
+      <WorkspaceHeader
+        isManagementWorkspace={isManagementWorkspace || pathname === paths.myProfile}
+        fixedGutter={isCustomerPage}
+      />
 
       {/* Main Content Area */}
       <main
         className={cn(
           'mx-auto w-full min-w-0 flex-1 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]',
-          isManagementWorkspace ? 'px-3 sm:px-4 lg:pb-6' : 'max-w-6xl px-4',
+          isManagementWorkspace ? 'px-3 sm:px-4 lg:pb-6' : !isCustomerPage && 'max-w-[100rem] px-3 sm:px-4 lg:px-6',
+          isCustomerPage && 'customer-page-frame',
         )}
       >
         <Outlet />

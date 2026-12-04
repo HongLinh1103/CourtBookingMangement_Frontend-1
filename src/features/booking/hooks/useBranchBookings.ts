@@ -10,13 +10,12 @@ import {
   type BookingPaymentMethod,
   type BranchBookingListParams,
   type BranchBookingPage,
-  type BranchBookingStatus,
+  type BranchBookingPaymentStatus,
 } from '../api/branch-bookings.api';
 
 export const branchBookingStatuses = [
-  'PENDING', 'PENDING_PAYMENT', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED',
-  'EXPIRED', 'PAYMENT_REVIEW', 'REFUNDED',
-] as const satisfies readonly BranchBookingStatus[];
+  'PAID', 'UNPAID',
+] as const satisfies readonly BranchBookingPaymentStatus[];
 
 export const branchBookingPaymentMethods = [
   'CASH', 'BANK_TRANSFER', 'MOMO', 'SEPAY',
@@ -65,6 +64,7 @@ export const useBranchBookings = () => {
   const listParams = branchId ? { branchId, ...filters, page } : undefined;
   const bookings = useQuery<BranchBookingPage, ApiErrorShape>({
     queryKey: [...queryKeys.branchBookings.all, 'list', listParams],
+    staleTime: 0,
     queryFn: listParams ? ({ signal }) => getBranchBookings(listParams, signal) : skipToken,
     retry: (failures, error) => failures < 1 && (error.status === 0 || error.status >= 500),
   });

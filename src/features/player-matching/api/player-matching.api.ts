@@ -147,14 +147,16 @@ export const playerMatchingApi = {
   approvePlayerMatchJoinRequest: async ({
     matchId,
     requestId,
-  }: ProcessJoinRequestVariables): Promise<void> => {
+  }: ProcessJoinRequestVariables): Promise<{ isFull: boolean }> => {
     const id = matchId.trim();
     const request = requestId.trim();
     if (!id || !request) throw new Error('A match id and join request id are required.');
 
-    await http.post<unknown>(
+    const response = await http.post<ApiResponse<{ isFull: boolean }>>(
       `/api/player-matches/${encodeURIComponent(id)}/join-requests/${encodeURIComponent(request)}/approve`,
     );
+    if (!response.data.success) throw new Error(response.data.message);
+    return response.data.data;
   },
 
   rejectPlayerMatchJoinRequest: async ({
@@ -267,6 +269,10 @@ export const playerMatchingApi = {
     );
     if (!response.data.success) throw new Error(response.data.message);
     return response.data.data;
+  },
+
+  setRoomLock: async ({ id, locked }: { id: string; locked: boolean }) => {
+    await http.put(`/api/player-matches/${encodeURIComponent(id)}/lock?locked=${locked}`);
   },
 
   cancelPlayerMatch: async (id: string): Promise<PlayerMatchLifecycleResponse> => {

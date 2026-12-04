@@ -5,7 +5,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { CurrentUserMenu } from '@/shared/components/current-user';
 import { cn } from '@/lib/utils';
 
-export const WorkspaceHeader = ({ isManagementWorkspace = true }: { isManagementWorkspace?: boolean }) => {
+export const WorkspaceHeader = ({ isManagementWorkspace = true, fixedGutter = false }: { isManagementWorkspace?: boolean; fixedGutter?: boolean }) => {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
 
   return (
@@ -21,7 +21,7 @@ export const WorkspaceHeader = ({ isManagementWorkspace = true }: { isManagement
         <div
           className={cn(
             'flex h-14 w-full items-center justify-between sm:h-16',
-            isManagementWorkspace ? 'px-3 sm:px-4' : 'px-4',
+            fixedGutter ? 'customer-page-frame' : isManagementWorkspace ? 'px-3 sm:px-4' : 'px-4',
           )}
         >
           <div className="flex items-center gap-2">

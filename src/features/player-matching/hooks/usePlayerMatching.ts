@@ -103,6 +103,15 @@ export const usePublishPlayerMatchDraft = () => {
   });
 };
 
+export const useSetRoomLock = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: playerMatchingApi.setRoomLock,
+    retry: false,
+    onSuccess: () => invalidateRoomLifecycleQueries(queryClient),
+  });
+};
+
 export const useCancelPlayerMatch = () => {
   const queryClient = useQueryClient();
 
@@ -174,7 +183,7 @@ export const usePlayerMatches = (params: PlayerMatchSearchParams, enabled = true
     queryFn: ({ signal }) => playerMatchingApi.getPlayerMatches(params, signal),
     enabled,
     placeholderData: keepPreviousData,
-    staleTime: 1000 * 60 * 2,
+    refetchInterval: 30_000,
   });
 
 export const usePlayerMatchDetail = (id?: string) =>
@@ -219,7 +228,7 @@ const invalidateJoinRequestQueries = (
 export const useApproveJoinRequest = () => {
   const queryClient = useQueryClient();
 
-  return useMutation<void, unknown, ProcessJoinRequestVariables>({
+  return useMutation<{ isFull: boolean }, unknown, ProcessJoinRequestVariables>({
     mutationFn: (variables) => playerMatchingApi.approvePlayerMatchJoinRequest(variables),
     retry: false,
     onSuccess: (_result, { matchId }) => invalidateJoinRequestQueries(queryClient, matchId),

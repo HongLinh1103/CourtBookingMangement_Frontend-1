@@ -598,6 +598,11 @@
       "sending": "Đang gửi yêu cầu..."
     },
     "myMatches": {
+      "lockRoom": "Khóa phòng",
+      "unlockRoom": "Mở phòng",
+      "roomLocked": "Đã khóa phòng",
+      "roomUnlocked": "Đã mở phòng",
+      "roomLockFailed": "Không thể cập nhật trạng thái phòng",
       "title": "Ghép sân của tôi",
       "subtitle": "Quản lý các trận bạn tổ chức hoặc tham gia.",
       "discoverMatches": "Khám phá trận đấu",
@@ -613,6 +618,8 @@
       "participationStatus": "Trạng thái yêu cầu",
       "matchStatus": "Trạng thái trận",
       "status": {
+        "expired": "Hết hiệu lực",
+        "locked": "Đã khóa",
         "draft": "Bản nháp",
         "open": "Đang mở",
         "full": "Đã đủ người",
@@ -669,6 +676,7 @@
       "cancelRequestChanged": "Yêu cầu không còn ở trạng thái chờ. Danh sách trận đấu đã được làm mới."
     },
     "joinRequests": {
+      "roomFilled": "Đã duyệt đủ số lượng người chơi của phòng. Bạn có thể \"Từ chối\" các yêu cầu còn lại.",
       "applicantDetails": "Xem chi tiết người gửi",
       "notShared": "Chưa chia sẻ",
       "requestedTime": "Khung giờ đăng ký",
@@ -850,6 +858,19 @@
     }
   },
   "account": {
+    "changePassword": {
+      "title": "Đổi mật khẩu",
+      "description": "Bạn sẽ được chuyển về trang đăng nhập sau khi đổi mật khẩu thành công.",
+      "currentPassword": "Mật khẩu hiện tại",
+      "newPassword": "Mật khẩu mới",
+      "confirmPassword": "Nhập lại mật khẩu mới",
+      "incorrect": "Mật khẩu hiện tại không đúng.",
+      "failed": "Không thể đổi mật khẩu. Vui lòng thử lại.",
+      "mismatch": "Hai mật khẩu mới không khớp.",
+      "length": "Mật khẩu mới phải có ít nhất 8 ký tự và tối đa 72 byte.",
+      "same": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+      "save": "Lưu"
+    },
     "user": "Người dùng",
     "loading": "Đang tải tài khoản",
     "openMenuFor": "Mở menu tài khoản của {{name}}",
@@ -918,8 +939,8 @@
     "roles": {
       "customer": "Khách hàng",
       "staff": "Nhân viên",
-      "branchManager": "Quản lý chi nhánh",
-      "branchOwner": "Chủ chi nhánh",
+      "branchManager": "Nhân viên QLCN",
+      "branchOwner": "Chủ sân",
       "admin": "Quản trị viên",
       "user": "Người dùng"
     }
@@ -1378,6 +1399,11 @@
       "dialCode": "Mã vùng quốc gia"
     },
     "errors": {
+      "emailRules": "Địa chỉ email phải có tên dùng 6–30 ký tự, chỉ gồm chữ, số và dấu chấm hợp lệ. Tên miền phải có hậu tố.",
+      "nameNoNumbers": "Họ tên không được chứa số.",
+      "nameLettersOnly": "Họ tên chỉ được chứa chữ cái và khoảng trắng.",
+      "taxDigitsOnly": "Mã số thuế chỉ được chứa chữ số.",
+      "accountPassword": "Mật khẩu cần tối thiểu 8 ký tự và tối đa 72 byte.",
       "phoneRequired": "Nhập số điện thoại để tiếp tục",
       "phoneInvalid": "Số điện thoại gồm 9–10 chữ số",
       "emailRequired": "Nhập email để tiếp tục",

@@ -107,3 +107,15 @@ it('shows retry action when profile fetch fails', async () => {
   expect(mock.refetch).toHaveBeenCalledTimes(1);
 });
 
+
+
+it('uses the renamed role from the current user response', () => {
+  const menu = () => <MemoryRouter><CurrentUserMenu /></MemoryRouter>;
+  mock.user = { ...mock.user, roleNames: { BRANCH_OWNER: 'Club operator' } };
+  const { rerender } = render(menu());
+  expect(screen.getByText('Club operator')).toBeTruthy();
+
+  mock.user = { ...mock.user, roleNames: { BRANCH_OWNER: 'Venue administrator' } };
+  rerender(menu());
+  expect(screen.getByText('Venue administrator')).toBeTruthy();
+});

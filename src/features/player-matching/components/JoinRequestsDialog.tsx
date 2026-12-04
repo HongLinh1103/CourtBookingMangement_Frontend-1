@@ -25,7 +25,7 @@ interface JoinRequestsDialogProps {
     | Pick<
         HostedPlayerMatch,
         'id' | 'title' | 'branchName' | 'courtName' | 'matchDate' | 'startTime' | 'endTime'
-      >
+      > & { status?: string }
     | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -47,7 +47,7 @@ const RequestCard = ({
   roomTime: string;
   selected: boolean;
   disabled: boolean;
-  onSelect: (checked: boolean) => void;
+  onSelect?: (checked: boolean) => void;
   onReject: (request: PlayerMatchJoinRequest) => void;
 }) => {
   const { t, i18n } = useTranslation();
@@ -63,9 +63,9 @@ const RequestCard = ({
     <article className="border-line bg-surface rounded-xl border p-4">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <input type="checkbox" checked={selected} disabled={disabled} onChange={(event) => onSelect(event.target.checked)}
+          {onSelect && <input type="checkbox" checked={selected} disabled={disabled} onChange={(event) => onSelect(event.target.checked)}
             aria-label={t('playerMatch.joinRequests.selectApplicant', { name: fullName })}
-            className="mt-1 size-4 shrink-0 accent-emerald-700" />
+            className="mt-1 size-4 shrink-0 accent-emerald-700" />}
           <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h3 className="text-content-primary break-words font-semibold">{fullName}</h3>
@@ -164,6 +164,9 @@ export const JoinRequestsDialog = ({
   const rejectMutation = useRejectJoinRequest();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [approvingSelected, setApprovingSelected] = useState(false);
+  const [filled, setFilled] = useState(false);
+  const roomFull = filled || match?.status === "FULL";
+  const canApprove = !roomFull && match?.status !== "LOCKED";
   const approveLock = useRef(false);
   const [activeActions, setActiveActions] = useState<Record<string, 'approve' | 'reject'>>({});
   const activeRequestIds = useRef(new Set<string>());
@@ -199,8 +202,9 @@ export const JoinRequestsDialog = ({
         requestId: request.requestId,
         fullName: request.fullName?.trim() || t('playerMatch.joinRequests.unknownApplicant'),
       };
+      let full = false;
       if (action === 'approve') {
-        await approveMutation.mutateAsync(variables);
+        full = (await approveMutation.mutateAsync(variables))?.isFull === true;
       } else {
         await rejectMutation.mutateAsync(variables);
       }
@@ -211,7 +215,7 @@ export const JoinRequestsDialog = ({
           fullName: request.fullName?.trim() || t('playerMatch.joinRequests.unknownApplicant'),
         }),
       );
-      return true;
+      return { full };
     } catch (error) {
       const status =
         typeof error === 'object' && error !== null && 'status' in error
@@ -236,6 +240,9 @@ export const JoinRequestsDialog = ({
                 ? serverMessage
                 : t('playerMatch.joinRequests.processFailed');
 
+      if (code === 'MATCH_ROOM_FULL') {
+        setFilled(true);
+      }
       setActionErrors((current) => ({ ...current, [request.requestId]: message }));
       if (notify) toast.error(t('playerMatch.joinRequests.processErrorTitle'), message);
       return false;
@@ -250,13 +257,22 @@ export const JoinRequestsDialog = ({
   };
 
   const approveSelected = async () => {
-    if (approveLock.current || isProcessing || selected.length === 0) return;
+    if (!canApprove || approveLock.current || isProcessing || selected.length === 0) return;
     approveLock.current = true;
     setApprovingSelected(true);
     const approvedIds: string[] = [];
     try {
-      for (const request of selected) {
-        if (await processAction('approve', request, false)) approvedIds.push(request.requestId);
+      const ordered = [...selected].sort((a, b) =>
+        Date.parse(a.requestedAt) - Date.parse(b.requestedAt) || a.requestId.localeCompare(b.requestId),
+      );
+      for (const request of ordered) {
+        const result = await processAction('approve', request, false);
+        if (!result) break;
+        approvedIds.push(request.requestId);
+        if (result.full) {
+          setFilled(true);
+          break;
+        }
       }
       setSelectedIds((current) => current.filter((id) => !approvedIds.includes(id)));
       if (approvedIds.length > 0) {
@@ -334,7 +350,7 @@ export const JoinRequestsDialog = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-content-primary text-sm font-bold">{t('playerMatch.joinRequests.pending')}</h2>
-            {pending.length > 0 && (
+            {canApprove && pending.length > 0 && (
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" className="size-4 accent-emerald-700" checked={allSelected} disabled={isProcessing}
                   ref={(input) => { if (input) input.indeterminate = !allSelected && selected.length > 0; }}
@@ -343,6 +359,11 @@ export const JoinRequestsDialog = ({
               </label>
             )}
           </div>
+          {roomFull && pending.length > 0 && (
+            <p role="status" className="text-sm font-semibold">
+              {t('playerMatch.joinRequests.roomFilled')}
+            </p>
+          )}
           {query.isLoading ? (
             <div role="status" aria-label={t('playerMatch.joinRequests.loading')} className="space-y-3">
               <RequestCardSkeleton />
@@ -377,8 +398,8 @@ export const JoinRequestsDialog = ({
                   error={actionErrors[request.requestId]}
                   disabled={isProcessing}
                   selected={selectedIds.includes(request.requestId)}
-                  onSelect={(checked) => setSelectedIds((current) =>
-                    checked ? [...current, request.requestId] : current.filter((id) => id !== request.requestId))}
+                  onSelect={canApprove ? (checked) => setSelectedIds((current) =>
+                    checked ? [...current, request.requestId] : current.filter((id) => id !== request.requestId)) : undefined}
                   onReject={(selectedRequest) => {
                     setRejectRequest(selectedRequest);
                     setRejectDialogOpen(true);
@@ -388,7 +409,7 @@ export const JoinRequestsDialog = ({
             </div>
           )}
         </section>
-        {pending.length > 0 && (
+        {canApprove && pending.length > 0 && (
           <DialogFooter>
             <Button type="button" size="md" loading={approvingSelected} disabled={isProcessing || selected.length === 0}
               onClick={() => void approveSelected()}>
