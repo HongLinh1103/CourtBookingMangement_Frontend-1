@@ -101,12 +101,6 @@ export const PersonalizedMatchResults = ({
         </div>
       )}
 
-      {data.candidateLimitReached && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-          {t('playerMatch.scoring.candidateLimitReached')}
-        </p>
-      )}
-
       {matches.length === 0 ? (
         <div className="border-line bg-surface flex flex-col items-center justify-center rounded-3xl border border-dashed p-10 text-center">
           <h3 className="text-content-primary text-lg font-black">

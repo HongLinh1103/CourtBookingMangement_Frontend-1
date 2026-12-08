@@ -1,4 +1,4 @@
-import { DEFAULT_MATCH_WEIGHTS, MATCH_WEIGHT_FIELDS } from '../match-weights';
+import { areWeightsInRange, EMPTY_MATCH_WEIGHTS, getWeightTotal, MATCH_WEIGHT_FIELDS } from '../match-weights';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Save, UsersRound } from 'lucide-react';
 import { Link } from 'react-router';
@@ -42,7 +42,7 @@ const INITIAL_VALUES: ProfileFormValues = {
   gender: '',
   isProfilePublic: false,
   isMatchingEnabled: false,
-  preferences: DEFAULT_MATCH_WEIGHTS,
+  preferences: EMPTY_MATCH_WEIGHTS,
   branchIds: [],
   preferredStartTime: '',
   preferredEndTime: '',
@@ -54,24 +54,6 @@ const isProfileRequiredError = (error: unknown): boolean => {
   if (typeof error !== 'object' || error === null) return false;
   const apiError = error as Partial<ApiErrorShape>;
   return apiError.status === 404 && apiError.code === 'PLAYER_MATCHING_PROFILE_REQUIRED';
-};
-
-const getWeightTotal = (weights: PlayerMatchPreferenceWeights) =>
-  Math.round(
-    (weights.dateWeight + weights.skillWeight + weights.timeWeight + weights.branchWeight + weights.genderWeight) * 10,
-  ) / 10;
-
-const areWeightsValid = (weights: PlayerMatchPreferenceWeights) => {
-  const values = [
-    weights.dateWeight,
-    weights.skillWeight,
-    weights.timeWeight,
-    weights.branchWeight,
-    weights.genderWeight,
-  ];
-  return values.every(
-    (value) => Number.isFinite(value) && value >= 0 && value <= 100 && (value * 10) % 1 === 0,
-  );
 };
 
 const isValidTimeRange = (start: string, end: string, minimumOverlap: number) => {
@@ -122,7 +104,7 @@ const NumberField = ({
   value: number;
   min?: number;
   max?: number;
-  step?: number;
+  step?: number | 'any';
   onChange: (value: number) => void;
   suffix?: string;
 }) => (
@@ -220,8 +202,8 @@ const PlayerMatchingProfilePage = () => {
       setSaveError(t('playerMatchingProfile.validation.branches'));
       return;
     }
-    if (!areWeightsValid(values.preferences) || getWeightTotal(values.preferences) !== 100) {
-      setSaveError(t('playerMatchingProfile.validation.weights'));
+    if (weightError) {
+      setSaveError(t(weightError));
       return;
     }
     if (
@@ -285,7 +267,11 @@ const PlayerMatchingProfilePage = () => {
     if (secondPriority < 0) return -1;
     return firstPriority - secondPriority;
   });
-  const weightTotal = getWeightTotal(values.preferences);
+  const weightError = !areWeightsInRange(values.preferences)
+    ? 'playerMatchingProfile.validation.weights'
+    : getWeightTotal(values.preferences) <= 0
+      ? 'playerMatchingProfile.weights.totalInvalid'
+      : null;
 
   if (isLoading) {
     return (
@@ -628,23 +614,18 @@ const PlayerMatchingProfilePage = () => {
                   label={t(`playerMatchingProfile.weights.${label}`)}
                   value={values.preferences[key]}
                   min={0}
-                  max={100}
-                  step={0.1}
-                  suffix="%"
+                  max={10}
+                  step="any"
+                  suffix="/ 10"
                   onChange={(value) => updateWeight(key, value)}
                 />
               ))}
             </div>
             <p
               role="status"
-              className={`mt-4 text-sm font-semibold ${weightTotal === 100 ? 'text-emerald-700' : 'text-danger'}`}
+              className={`mt-4 text-sm font-semibold ${weightError ? 'text-danger' : 'text-emerald-700'}`}
             >
-              {t('playerMatchingProfile.weights.total')}: {weightTotal}%.{' '}
-              {t(
-                weightTotal === 100
-                  ? 'playerMatchingProfile.weights.totalValid'
-                  : 'playerMatchingProfile.weights.totalInvalid',
-              )}
+              {t(weightError ?? 'playerMatchingProfile.weights.totalValid')}
             </p>
           </CardBody>
         </Card>

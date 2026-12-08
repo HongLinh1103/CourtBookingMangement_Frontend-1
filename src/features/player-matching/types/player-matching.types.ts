@@ -209,6 +209,7 @@ export interface ParticipatingPlayerMatchesParams {
 export interface PlayerMatchParticipant {
   userId: string;
   fullName: string;
+  phoneNumber?: string | null;
   role: string;
   status: string;
   joinedAt: string;
@@ -243,12 +244,16 @@ export interface PlayerMatchPreferenceWeights {
 }
 
 export interface PlayerMatchPreferences {
-  preferences: PlayerMatchPreferenceWeights;
+  preferences: PlayerMatchPreferenceWeights | null;
   branchIds: string[];
   preferredStartTime: string | null;
   preferredEndTime: string | null;
   minimumTimeOverlapMinutes: number;
   maximumParticipationFee: number | null;
+}
+
+export interface UpdatePlayerMatchPreferencesRequest extends PlayerMatchPreferences {
+  preferences: PlayerMatchPreferenceWeights;
 }
 
 export interface PlayerMatchScoringCriteria {
@@ -316,7 +321,6 @@ export interface PersonalizedPlayerMatch {
 export interface PersonalizedPlayerMatchSearchResponse {
   items: PersonalizedPlayerMatch[];
   appliedWeights: PlayerMatchPreferenceWeights;
-  candidateLimitReached: boolean;
 }
 
 export interface PlayerMatchJoinPreview {

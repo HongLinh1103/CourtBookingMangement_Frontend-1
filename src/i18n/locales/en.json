@@ -273,6 +273,14 @@
     }
   },
   "playerMatch": {
+    "contact": {
+      "phoneNumber": "Phone number",
+      "missingPhone": "Your account has no phone number."
+    },
+    "participant": {
+      "role": { "host": "Host", "player": "Player" },
+      "status": { "active": "Active", "left": "Left", "removed": "Removed" }
+    },
     "create": {
       "action": "Create Player Match",
       "title": "Create Player Match",
@@ -437,11 +445,9 @@
       "signInRequired": "Sign in to get personalized match recommendations.",
       "signIn": "Sign in",
       "profileRequired": "Create a player-matching profile to use personalized search.",
-      "searchWithoutProfile": "You can search now. Add a matching profile to personalize skill and room eligibility.",
       "profileLoadError": "Your matching profile could not be loaded.",
       "preferencesLoadError": "Your saved matching preferences could not be loaded.",
       "matchingDisabled": "Enable player matching in your profile before searching.",
-      "profileLink": "Set up matching profile",
       "editProfileCriteria": "Edit skill level and gender in your matching profile",
       "branchesLoadError": "Unable to load branches. Retry before searching.",
       "branches": "Preferred branches",
@@ -460,7 +466,7 @@
       "maximumFee": "Maximum fee per player (VND, optional)",
       "gameTypes": "Game types",
       "weightsTitle": "Scoring weights",
-      "weightsDescription": "Adjust how much each factor contributes. The total must equal exactly 100%.",
+      "weightsDescription": "Set each priority from 0 to 10. A weight of 0 contributes nothing to the match score.",
       "weights": {
         "date": "Match date",
         "skill": "Skill",
@@ -468,17 +474,18 @@
         "branch": "Branch",
         "gender": "Gender"
       },
-      "weightTotal": "Weight total: {{total}}%",
+      "weightsReady": "Weights are normalized automatically when calculating the match score.",
+      "contribution": "{{score}} × {{weight}} / {{total}} = {{contribution}}",
       "validation": {
         "branches": "Select at least one branch.",
         "timeRange": "Select both times and make sure the end is after the start.",
         "gameTypes": "Select at least one game type.",
-        "weightRange": "Each weight must be a percentage from 0 to 100 with at most one decimal place.",
-        "weightTotal": "Weights must total exactly 100%.",
+        "weightRange": "Each weight must be between 0 and 10.",
+        "weightTotal": "Adjust your priorities so at least one weight is greater than 0.",
         "maximumFee": "Maximum fee must be zero or greater."
       },
       "validationSummary": "Search validation errors",
-      "resetWeights": "Reset weights",
+      "resetWeights": "Clear weights",
       "saveDefaults": "Save scoring weights and branch/time/fee preferences as my defaults",
       "search": "Find recommendations",
       "searching": "Finding matches...",
@@ -486,7 +493,6 @@
       "readyTitle": "Ready to find a match?",
       "readyDescription": "Set your preferred branches and play time, then search to see ranked matches with an explanation for each score.",
       "resultCount": "{{count}} recommended matches",
-      "candidateLimitReached": "There are more eligible rooms than can be scored in one search. These recommendations are from a bounded candidate set and may not include every match.",
       "emptyTitle": "No matches meet these preferences",
       "emptyDescription": "Try selecting another branch, changing the time range, or adjusting the scoring weights.",
       "levels": {
@@ -511,7 +517,7 @@
         "EXACT_START_TIME": "The room starts at your preferred time.",
         "START_WITHIN_30_MINUTES": "The room starts within 30 minutes of your preferred time.",
         "FULL_TIME_OVERLAP": "The room fully overlaps your preferred time.",
-        "PRIMARY_BRANCH": "This is your primary branch choice.",
+        "PRIMARY_BRANCH": "This room is at one of your preferred branches.",
         "ACCEPTED_BRANCH": "This is one of your selected branches."
       },
       "reasonFallback": "This room matches one of your search preferences.",
@@ -529,7 +535,7 @@
       "errors": {
         "profileRequired": "Create a player-matching profile before searching.",
         "matchingDisabled": "Enable player matching in your profile before searching.",
-        "invalidWeights": "Scoring weights must total exactly 100%.",
+        "invalidWeights": "Adjust your priorities so at least one weight is greater than 0.",
         "invalidCriteria": "Some search criteria are invalid. Review the filters and try again.",
         "unauthorized": "Sign in to search for personalized matches.",
         "generic": "Unable to find personalized matches. Please try again."
@@ -1683,19 +1689,19 @@
     },
     "weights": {
       "date": "Match date",
-      "help": "Set how much each factor matters. The total must equal 100%.",
+      "help": "Set each priority from 0 to 10. A weight of 0 contributes nothing to the match score.",
       "skill": "Skill",
       "time": "Time",
       "branch": "Branch",
       "gender": "Gender",
       "total": "Total",
-      "totalValid": "Weights add up to 100%.",
-      "totalInvalid": "Weights must add up to exactly 100%."
+      "totalValid": "Weights are normalized automatically when calculating the match score.",
+      "totalInvalid": "Adjust your priorities so at least one weight is greater than 0."
     },
     "validation": {
       "rating": "Enter a whole-number rating from 0 to 1000.",
       "branches": "Choose at least one preferred branch.",
-      "weights": "Each weight must be from 0 to 100, and their total must be exactly 100%.",
+      "weights": "Each weight must be between 0 and 10.",
       "timesTogether": "Enter both preferred times or leave both blank.",
       "timeRange": "The end time must be after the start time.",
       "overlap": "The time range must be at least as long as the minimum overlap.",

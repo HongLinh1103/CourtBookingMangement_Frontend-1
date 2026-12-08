@@ -273,6 +273,14 @@
     }
   },
   "playerMatch": {
+    "contact": {
+      "phoneNumber": "Số điện thoại",
+      "missingPhone": "Tài khoản chưa có số điện thoại."
+    },
+    "participant": {
+      "role": { "host": "Chủ phòng", "player": "Người chơi" },
+      "status": { "active": "Đang tham gia", "left": "Đã rời phòng", "removed": "Đã bị xóa khỏi phòng" }
+    },
     "create": {
       "action": "Tạo ghép sân",
       "title": "Tạo ghép sân",
@@ -437,11 +445,9 @@
       "signInRequired": "Đăng nhập để nhận đề xuất trận đấu cá nhân hóa.",
       "signIn": "Đăng nhập",
       "profileRequired": "Tạo hồ sơ ghép trận để sử dụng tính năng tìm kiếm cá nhân hóa.",
-      "searchWithoutProfile": "Bạn có thể tìm trận ngay. Thêm hồ sơ ghép trận để nhận gợi ý theo trình độ và điều kiện tham gia.",
       "profileLoadError": "Không thể tải hồ sơ ghép trận của bạn.",
       "preferencesLoadError": "Không thể tải lựa chọn ghép trận đã lưu.",
       "matchingDisabled": "Hãy bật tính năng ghép trận trong hồ sơ trước khi tìm kiếm.",
-      "profileLink": "Thiết lập hồ sơ ghép trận",
       "editProfileCriteria": "Sửa trình độ và giới tính trong hồ sơ ghép trận",
       "branchesLoadError": "Không thể tải chi nhánh. Hãy thử lại trước khi tìm kiếm.",
       "branches": "Chi nhánh",
@@ -460,7 +466,7 @@
       "maximumFee": "Phí tối đa mỗi người (VND, không bắt buộc)",
       "gameTypes": "Thể thức",
       "weightsTitle": "Trọng số chấm điểm",
-      "weightsDescription": "Điều chỉnh mức đóng góp của từng yếu tố. Tổng trọng số phải chính xác bằng 100%.",
+      "weightsDescription": "Chọn mức ưu tiên từ 0 đến 10 cho từng tiêu chí. Trọng số 0 không đóng góp vào điểm phù hợp.",
       "weights": {
         "date": "Ngày đấu",
         "skill": "Trình độ",
@@ -468,17 +474,18 @@
         "branch": "Chi nhánh",
         "gender": "Giới tính"
       },
-      "weightTotal": "Tổng trọng số: {{total}}%",
+      "weightsReady": "Hệ thống tự chuẩn hóa trọng số khi tính điểm phù hợp.",
+      "contribution": "{{score}} × {{weight}} / {{total}} = {{contribution}}",
       "validation": {
         "branches": "Hãy chọn ít nhất một chi nhánh.",
         "timeRange": "Chọn cả giờ bắt đầu và giờ kết thúc. Giờ kết thúc phải sau giờ bắt đầu.",
         "gameTypes": "Hãy chọn ít nhất một thể thức.",
-        "weightRange": "Mỗi trọng số phải từ 0 đến 100 và có tối đa một chữ số thập phân.",
-        "weightTotal": "Tổng trọng số phải chính xác bằng 100%.",
+        "weightRange": "Mỗi trọng số phải nằm trong khoảng từ 0 đến 10.",
+        "weightTotal": "Hãy điều chỉnh mức độ ưu tiên để có ít nhất một trọng số lớn hơn 0.",
         "maximumFee": "Phí tối đa phải bằng hoặc lớn hơn 0."
       },
       "validationSummary": "Lỗi xác thực tìm kiếm",
-      "resetWeights": "Đặt lại mức ưu tiên",
+      "resetWeights": "Xóa mức ưu tiên",
       "saveDefaults": "Lưu trọng số và lựa chọn chi nhánh/thời gian/phí làm mặc định",
       "search": "Tìm trận được đề xuất",
       "searching": "Đang tìm trận...",
@@ -486,7 +493,6 @@
       "readyTitle": "Sẵn sàng tìm trận phù hợp?",
       "readyDescription": "Chọn chi nhánh và thời gian mong muốn, sau đó tìm kiếm để xem các trận được xếp hạng kèm giải thích điểm số.",
       "resultCount": "{{count}} trận được đề xuất",
-      "candidateLimitReached": "Số phòng đủ điều kiện vượt quá giới hạn chấm điểm trong một lần tìm kiếm. Các đề xuất này dựa trên một tập ứng viên giới hạn và có thể chưa bao gồm mọi trận đấu.",
       "emptyTitle": "Không có trận phù hợp với lựa chọn này",
       "emptyDescription": "Thử chọn chi nhánh khác, thay đổi khung giờ hoặc điều chỉnh trọng số.",
       "levels": {
@@ -511,7 +517,7 @@
         "EXACT_START_TIME": "Phòng bắt đầu đúng giờ bạn mong muốn.",
         "START_WITHIN_30_MINUTES": "Giờ bắt đầu lệch không quá 30 phút.",
         "FULL_TIME_OVERLAP": "Thời gian của phòng trùng hoàn toàn với giờ bạn mong muốn.",
-        "PRIMARY_BRANCH": "Đây là chi nhánh ưu tiên chính của bạn.",
+        "PRIMARY_BRANCH": "Đây là một trong các chi nhánh bạn ưu tiên.",
         "ACCEPTED_BRANCH": "Đây là một trong các chi nhánh bạn đã chọn."
       },
       "reasonFallback": "Phòng này phù hợp với một lựa chọn tìm kiếm của bạn.",
@@ -529,7 +535,7 @@
       "errors": {
         "profileRequired": "Hãy tạo hồ sơ ghép trận trước khi tìm kiếm.",
         "matchingDisabled": "Hãy bật tính năng ghép trận trong hồ sơ trước khi tìm kiếm.",
-        "invalidWeights": "Tổng trọng số phải chính xác bằng 100%.",
+        "invalidWeights": "Hãy điều chỉnh mức độ ưu tiên để có ít nhất một trọng số lớn hơn 0.",
         "invalidCriteria": "Một số tiêu chí tìm kiếm không hợp lệ. Hãy kiểm tra bộ lọc và thử lại.",
         "unauthorized": "Đăng nhập để tìm trận được cá nhân hóa.",
         "generic": "Không thể tìm trận được cá nhân hóa. Vui lòng thử lại."
@@ -1680,19 +1686,19 @@
     },
     "weights": {
       "date": "Ngày đấu",
-      "help": "Chọn mức độ quan trọng của từng yếu tố. Tổng phải bằng 100%.",
+      "help": "Chọn mức ưu tiên từ 0 đến 10 cho từng tiêu chí. Trọng số 0 không đóng góp vào điểm phù hợp.",
       "skill": "Trình độ",
       "time": "Thời gian",
       "branch": "Chi nhánh",
       "gender": "Giới tính",
       "total": "Tổng",
-      "totalValid": "Tổng trọng số bằng 100%.",
-      "totalInvalid": "Tổng trọng số phải chính xác bằng 100%."
+      "totalValid": "Hệ thống tự chuẩn hóa trọng số khi tính điểm phù hợp.",
+      "totalInvalid": "Hãy điều chỉnh mức độ ưu tiên để có ít nhất một trọng số lớn hơn 0."
     },
     "validation": {
       "rating": "Nhập trình độ là số nguyên từ 0 đến 1000.",
       "branches": "Chọn ít nhất một chi nhánh ưu tiên.",
-      "weights": "Mỗi trọng số phải từ 0 đến 100 và tổng phải chính xác bằng 100%.",
+      "weights": "Mỗi trọng số phải nằm trong khoảng từ 0 đến 10.",
       "timesTogether": "Nhập cả hai mốc giờ hoặc để trống cả hai.",
       "timeRange": "Giờ kết thúc phải sau giờ bắt đầu.",
       "overlap": "Khoảng thời gian phải dài ít nhất bằng mức trùng tối thiểu.",

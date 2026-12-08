@@ -845,7 +845,7 @@ export const CreateBookingDialog: React.FC<CreateBookingDialogProps> = memo(
                       <TextInput
                         id="booking-customer-name"
                         label={`${t('booking.fields.customerName', 'Họ và tên')} *`}
-                        autoComplete="name"
+                        autoComplete={mode === 'ADMIN' || caller.mode === 'manual' ? 'off' : 'name'}
                         readOnly={isAuthenticatedMode}
                         disabled={isPending}
                         error={
@@ -861,7 +861,7 @@ export const CreateBookingDialog: React.FC<CreateBookingDialogProps> = memo(
                         label={`${t('booking.fields.phoneNumber', 'Số điện thoại')} *`}
                         type="tel"
                         inputMode="tel"
-                        autoComplete="tel"
+                        autoComplete={mode === 'ADMIN' || caller.mode === 'manual' ? 'off' : 'tel'}
                         readOnly={isAuthenticatedMode}
                         disabled={isPending}
                         error={

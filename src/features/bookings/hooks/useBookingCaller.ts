@@ -1,18 +1,19 @@
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import { getCurrentUserRole } from '@/shared/utils/current-user';
 
-export type BookingCallerMode = 'loading' | 'authenticated' | 'guest';
+export type BookingCallerMode = 'loading' | 'authenticated' | 'manual' | 'guest';
 
 export interface BookingCaller {
   mode: BookingCallerMode;
-  /** Authenticated account profile; the authoritative identity for a signed-in caller. */
+  /** Contact details from a signed-in customer account. */
   customerName: string;
   phoneNumber: string;
-  /** Signed-in caller without a phone number: must complete profile, never downgraded to Guest. */
+  /** Requires the customer to complete the account contact details. */
   profileIncomplete: boolean;
 }
 
-/** Resolves authenticated vs Guest only after auth hydration to avoid flashing Guest fields. */
+/** Resolves the contact source after auth hydration. */
 export const useBookingCaller = (): BookingCaller => {
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
@@ -25,11 +26,15 @@ export const useBookingCaller = (): BookingCaller => {
     return { mode: 'guest', customerName: '', phoneNumber: '', profileIncomplete: false };
   }
 
+  if (!user && isLoading) {
+    return { mode: 'loading', customerName: '', phoneNumber: '', profileIncomplete: false };
+  }
+  if (getCurrentUserRole(user ?? null) !== 'customer') {
+    return { mode: 'manual', customerName: '', phoneNumber: '', profileIncomplete: false };
+  }
+
   const customerName = user?.fullName?.trim() ?? '';
   const phoneNumber = user?.phoneNumber?.trim() ?? '';
-  if (!user && isLoading) {
-    return { mode: 'loading', customerName, phoneNumber, profileIncomplete: false };
-  }
   return {
     mode: 'authenticated',
     customerName,

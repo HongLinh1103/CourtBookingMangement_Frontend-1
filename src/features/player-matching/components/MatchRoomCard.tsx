@@ -1,3 +1,4 @@
+import { getWeightTotal } from '../match-weights';
 import {
   Award,
   CalendarDays,
@@ -52,6 +53,7 @@ export const MatchRoomCard = ({
     level: levelLabel,
   });
   const weights = match.weights ?? appliedWeights;
+  const totalWeight = getWeightTotal(weights);
   const scoreParts = [
     [
       'date',
@@ -186,14 +188,22 @@ export const MatchRoomCard = ({
               <li key={key} className="min-w-0 space-y-1">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="text-content-secondary truncate">
-                    {t(`playerMatch.scoring.components.${key}`)} · {weight}%
+                    {t(`playerMatch.scoring.components.${key}`)}
                   </span>
                   <span className="text-content-primary shrink-0 font-semibold tabular-nums">
                     {contribution === undefined
                       ? value.toFixed(1)
-                      : `${value.toFixed(1)} ? ${weight}% = ${contribution.toFixed(1)}`}
+                      : t('playerMatch.scoring.contribution', {
+                          score: value.toFixed(1),
+                          weight,
+                          total: Number(totalWeight.toPrecision(15)),
+                          contribution: contribution.toFixed(1),
+                        })}
                   </span>
                 </div>
+                <p className="text-content-secondary text-xs tabular-nums">
+                  {weight}/10 ({totalWeight > 0 ? ((weight / totalWeight) * 100).toFixed(1) : 0}%)
+                </p>
                 <div
                   role="progressbar"
                   aria-label={t('playerMatch.scoring.componentScore', {

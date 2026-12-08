@@ -14,10 +14,16 @@ interface MatchNotice {
   isRead: boolean;
 }
 
+interface MatchInbox {
+  items: MatchNotice[];
+  unreadCount: number;
+}
+
 const copy: Record<string, [string, string]> = {
   JOIN_REQUEST: ['Yêu cầu tham gia', 'Có người chơi yêu cầu tham gia phòng của bạn.'],
   JOIN_APPROVED: ['Đã duyệt tham gia', 'Chủ phòng đã duyệt yêu cầu tham gia của bạn.'],
   JOIN_REJECTED: ['Đã từ chối tham gia', 'Chủ phòng đã từ chối yêu cầu tham gia của bạn.'],
+  MATCH_FULL: ['Phòng ghép đã đủ người', 'Phòng ghép đã đủ người và không thể nhận thêm người chơi.'],
 };
 
 export function MatchNotificationBell({ userId }: { userId: string }) {
@@ -26,17 +32,28 @@ export function MatchNotificationBell({ userId }: { userId: string }) {
   const queryKey = ['match-notifications', userId];
   const inbox = useQuery({
     queryKey,
-    queryFn: async () => (await http.get<{ data: { items: MatchNotice[]; unreadCount: number } }>(
-      '/api/notifications', { params: { page: 1, pageSize: 10 } },
+    queryFn: async ({ signal }) => (await http.get<{ data: MatchInbox }>(
+      '/api/notifications', { params: { page: 1, pageSize: 10, isRead: false }, signal },
     )).data.data,
     refetchInterval: 10000,
   });
   const read = useMutation({
     mutationFn: (id: string) => http.put('/api/notifications/' + id + '/read'),
-    onSettled: () => client.invalidateQueries({ queryKey }),
+    onSuccess: async (_, id) => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<MatchInbox>(queryKey, (current) => {
+        if (!current?.items.some((item) => item.id === id && !item.isRead)) return current;
+        return {
+          items: current.items.filter((item) => item.id !== id),
+          unreadCount: Math.max(0, current.unreadCount - 1),
+        };
+      });
+      return client.invalidateQueries({ queryKey });
+    },
   });
   const count = inbox.data?.unreadCount ?? 0;
-  return <DropdownMenu>
+  const unreadItems = inbox.data?.items.filter((item) => !item.isRead) ?? [];
+  return <DropdownMenu onOpenChange={(open) => { if (open) void inbox.refetch(); }}>
     <DropdownMenuTrigger asChild>
       <button type="button" aria-label={`Thông báo ghép trận (${count})`}
         className="relative grid size-11 place-items-center rounded-full border bg-white text-slate-700">
@@ -48,10 +65,12 @@ export function MatchNotificationBell({ userId }: { userId: string }) {
       <DropdownMenuLabel>Thông báo ghép trận</DropdownMenuLabel>
       {inbox.isPending && <p className="p-3 text-sm" role="status">Đang tải…</p>}
       {inbox.isError && <DropdownMenuItem onSelect={(event) => { event.preventDefault(); void inbox.refetch(); }}>Thử lại</DropdownMenuItem>}
-      {inbox.data?.items.length === 0 && <p className="p-3 text-sm">Chưa có thông báo.</p>}
-      {inbox.data?.items.map((item) => <DropdownMenuItem key={item.id} className={item.isRead ? '' : 'bg-emerald-50'}
+      {inbox.isSuccess && unreadItems.length === 0 && (
+        <p className="p-3 text-sm">Hiện tại chưa có thông báo mới</p>
+      )}
+      {unreadItems.map((item) => <DropdownMenuItem key={item.id} className="bg-emerald-50"
         onSelect={() => {
-          if (!item.isRead) read.mutate(item.id);
+          read.mutate(item.id);
           if (!item.matchId) return;
           const params = new URLSearchParams(item.notificationType === 'JOIN_REQUEST'
             ? { review: item.matchId } : { tab: 'participating', match: item.matchId });

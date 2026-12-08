@@ -1,11 +1,11 @@
 import type { PlayerMatchPreferenceWeights } from './types/player-matching.types';
 
-export const DEFAULT_MATCH_WEIGHTS: PlayerMatchPreferenceWeights = {
-  dateWeight: 20,
-  branchWeight: 20,
-  timeWeight: 20,
-  skillWeight: 20,
-  genderWeight: 20,
+export const EMPTY_MATCH_WEIGHTS: PlayerMatchPreferenceWeights = {
+  dateWeight: 0,
+  branchWeight: 0,
+  timeWeight: 0,
+  skillWeight: 0,
+  genderWeight: 0,
 };
 
 export const MATCH_WEIGHT_FIELDS = [
@@ -15,3 +15,11 @@ export const MATCH_WEIGHT_FIELDS = [
   ['skillWeight', 'skill'],
   ['genderWeight', 'gender'],
 ] as const;
+
+export const getWeightTotal = (weights: PlayerMatchPreferenceWeights) =>
+  MATCH_WEIGHT_FIELDS.reduce((total, [key]) => total + weights[key], 0);
+
+export const areWeightsInRange = (weights: PlayerMatchPreferenceWeights) =>
+  MATCH_WEIGHT_FIELDS.every(([key]) =>
+    Number.isFinite(weights[key]) && weights[key] >= 0 && weights[key] <= 10,
+  );

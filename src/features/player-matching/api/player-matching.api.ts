@@ -16,6 +16,7 @@ import type {
   PlayerMatchingResponse,
   PlayerMatchingProfile,
   PlayerMatchPreferences,
+  UpdatePlayerMatchPreferencesRequest,
   UpdatePlayerMatchingProfileRequest,
   PlayerMatchDraftDetails,
   PlayerMatchDraftRequest,
@@ -71,7 +72,7 @@ export const playerMatchingApi = {
   },
 
   updatePlayerMatchPreferences: async (
-    payload: PlayerMatchPreferences,
+    payload: UpdatePlayerMatchPreferencesRequest,
   ): Promise<PlayerMatchPreferences> => {
     const response = await http.put<ApiResponse<PlayerMatchPreferences>>(
       '/api/me/match-preferences',

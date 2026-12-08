@@ -11,6 +11,7 @@ export interface UserListItem {
   phoneNumber: string | null;
   isActive: boolean;
   roles: UserRoleSummary[];
+  branchRoles?: UserRoleSummary[];
 }
 
 export interface RoleListItem {

@@ -58,12 +58,9 @@ const MatchDetailContent = ({
 }) => {
   const { t } = useTranslation();
   const date = match.matchDate ? dayjs(match.matchDate) : null;
-  const skillLabel = t(`playerMatch.skill.${match.skillLevel.toLowerCase()}`, {
-    defaultValue: match.skillLevel,
-  });
-  const gameTypeLabel = match.gameType
-    ? t(`playerMatch.drafts.${match.gameType.toLowerCase()}`, { defaultValue: match.gameType })
-    : skillLabel;
+  const skillLabel = match.minimumRating === 0 && match.maximumRating === 1000
+    ? t('playerMatch.filters.allSkillLevels')
+    : t(`playerMatch.skill.${match.skillLevel.toLowerCase()}`, { defaultValue: match.skillLevel });
   const genderLabel = match.genderPolicy
     ? match.genderPolicy === 'SPECIFIC' && match.requiredGender
       ? `${t('playerMatch.drafts.specificGender')}: ${t(
@@ -134,13 +131,13 @@ const MatchDetailContent = ({
 
       <section
         aria-label={t('playerMatch.detail.requirements')}
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-3 sm:grid-cols-3"
       >
         <div className="border-line rounded-lg border p-3">
           <p className="text-content-secondary text-xs">
-            {match.gameType ? t('playerMatch.drafts.gameType') : t('playerMatch.detail.skillLevel')}
+            {t('playerMatch.detail.skillLevel')}
           </p>
-          <p className="text-content-primary mt-1 text-sm font-semibold">{gameTypeLabel}</p>
+          <p className="text-content-primary mt-1 text-sm font-semibold">{skillLabel}</p>
         </div>
         <div className="border-line rounded-lg border p-3">
           <p className="text-content-secondary text-xs">
@@ -150,17 +147,6 @@ const MatchDetailContent = ({
           </p>
           <p className="text-content-primary mt-1 text-sm font-semibold">{genderLabel}</p>
         </div>
-        {match.minimumRating !== null &&
-          match.minimumRating !== undefined &&
-          match.maximumRating !== null &&
-          match.maximumRating !== undefined && (
-            <div className="border-line rounded-lg border p-3">
-              <p className="text-content-secondary text-xs">{t('playerMatch.drafts.ratingRange')}</p>
-              <p className="text-content-primary mt-1 text-sm font-semibold">
-                {match.minimumRating} - {match.maximumRating}
-              </p>
-            </div>
-          )}
         <div className="border-line rounded-lg border p-3">
           <p className="text-content-secondary text-xs">{t('playerMatch.detail.players')}</p>
           <p className="text-content-primary mt-1 flex items-center gap-1.5 text-sm font-semibold">
@@ -222,8 +208,21 @@ const MatchDetailContent = ({
                     {participant.fullName}
                   </p>
                   <p className="text-content-secondary text-xs">
-                    {participant.role} · {participant.status}
+                    {t(`playerMatch.participant.role.${participant.role.toLowerCase()}`, {
+                      defaultValue: participant.role,
+                    })}{' · '}
+                    {t(`playerMatch.participant.status.${participant.status.toLowerCase()}`, {
+                      defaultValue: participant.status,
+                    })}
                   </p>
+                  {participant.phoneNumber && (
+                    <p className="text-content-secondary mt-1 text-xs">
+                      {t('playerMatch.contact.phoneNumber')}{' '}
+                      <a href={`tel:${participant.phoneNumber}`} className="text-brand-700 hover:underline">
+                        {participant.phoneNumber}
+                      </a>
+                    </p>
+                  )}
                 </div>
                 <time className="text-content-secondary text-xs" dateTime={participant.joinedAt}>
                   {dayjs(participant.joinedAt).isValid()
@@ -267,7 +266,7 @@ const MatchDetailContent = ({
               matchDate: match.matchDate ?? '',
               startTime: match.startTime ?? '',
               endTime: match.endTime ?? '',
-              matchLabel: gameTypeLabel,
+              matchLabel: skillLabel,
               currentPlayers: match.currentPlayers,
               maxPlayers: match.maxPlayers,
               feePerPlayer: match.feePerPlayer,

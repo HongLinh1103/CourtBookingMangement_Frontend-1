@@ -1,11 +1,10 @@
-import { DEFAULT_MATCH_WEIGHTS, MATCH_WEIGHT_FIELDS } from '../match-weights';
+import { areWeightsInRange, EMPTY_MATCH_WEIGHTS, MATCH_WEIGHT_FIELDS } from '../match-weights';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/router/paths';
 import { Button } from '@/components/ui/button';
-import type { ApiErrorShape } from '@/types/api';
 import { usePlayerMatchPreferences, usePlayerMatchingProfile } from '../hooks/usePlayerMatching';
 import { MatchSearchFields, type MatchFilterValues } from './MatchSearchFields';
 import type {
@@ -18,12 +17,6 @@ interface PersonalizedMatchFiltersProps {
   isSearching: boolean;
   onSearch: (request: PersonalizedPlayerMatchSearchRequest) => void;
 }
-
-const isProfileRequiredError = (error: unknown) => {
-  if (typeof error !== 'object' || error === null) return false;
-  const apiError = error as Partial<ApiErrorShape>;
-  return apiError.status === 404 && apiError.code === 'PLAYER_MATCHING_PROFILE_REQUIRED';
-};
 
 const toMinutes = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number);
@@ -41,7 +34,7 @@ export const PersonalizedMatchFilters = ({
   const initialized = useRef(false);
   const validationSummaryRef = useRef<HTMLUListElement>(null);
   const [filters, setFilters] = useState<MatchFilterValues>({});
-  const [weights, setWeights] = useState(DEFAULT_MATCH_WEIGHTS);
+  const [weights, setWeights] = useState(EMPTY_MATCH_WEIGHTS);
   const [saveAsDefault, setSaveAsDefault] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [shouldFocusValidationSummary, setShouldFocusValidationSummary] = useState(false);
@@ -53,49 +46,32 @@ export const PersonalizedMatchFilters = ({
       return;
     }
     if (initialized.current) return;
-    if (profileQuery.isLoading || preferencesQuery.isLoading) return;
-    setWeights(preferencesQuery.data?.preferences ?? DEFAULT_MATCH_WEIGHTS);
+    if (preferencesQuery.isLoading) return;
+    setWeights(preferencesQuery.data?.preferences ?? EMPTY_MATCH_WEIGHTS);
     setFilters({
       branchId: preferencesQuery.data?.branchIds[0],
       startTime: preferencesQuery.data?.preferredStartTime?.slice(0, 5),
       endTime: preferencesQuery.data?.preferredEndTime?.slice(0, 5),
     });
     initialized.current = true;
-  }, [isAuthenticated, preferencesQuery.data, preferencesQuery.isLoading, profileQuery.isLoading]);
+  }, [isAuthenticated, preferencesQuery.data, preferencesQuery.isLoading]);
 
-  const weightValues = Object.values(weights);
-  const weightTotalTenths = weightValues.reduce(
-    (total, weight) => total + Math.round(weight * 10),
-    0,
-  );
-  const weightTotal = weightTotalTenths / 10;
-  const weightsAreValid = weightValues.every(
-    (weight) =>
-      Number.isFinite(weight) &&
-      weight >= 0 &&
-      weight <= 100 &&
-      Math.abs(weight * 10 - Math.round(weight * 10)) < 0.000001,
-  );
+  const weightsAreValid = areWeightsInRange(weights);
+  const hasPositiveWeight = MATCH_WEIGHT_FIELDS.some(([key]) => weights[key] > 0);
   const timeRangeIsValid =
     (!filters.startTime && !filters.endTime) ||
     (Boolean(filters.startTime && filters.endTime) &&
       toMinutes(filters.startTime ?? '') < toMinutes(filters.endTime ?? ''));
-  const profileUnavailable = profileQuery.isError && !isProfileRequiredError(profileQuery.error);
-  const matchingDisabled = profileQuery.data?.isMatchingEnabled === false;
-  const settingsAreLoading =
-    isAuthenticated && (profileQuery.isLoading || preferencesQuery.isLoading);
-  const canAttemptSearch =
-    isAuthenticated && !matchingDisabled && !profileUnavailable && !settingsAreLoading;
-
   const updateWeight = (key: keyof PlayerMatchPreferenceWeights, value: number) => {
+    initialized.current = true;
     setWeights((current) => ({ ...current, [key]: value }));
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitted(true);
-    if (!canAttemptSearch) return;
-    if (!timeRangeIsValid || !weightsAreValid || weightTotalTenths !== 1000) {
+    if (!isAuthenticated) return;
+    if (!timeRangeIsValid || !weightsAreValid || !hasPositiveWeight) {
       setShouldFocusValidationSummary(true);
       return;
     }
@@ -105,6 +81,7 @@ export const PersonalizedMatchFilters = ({
       ...criteria,
       keyword: keyword?.trim() || undefined,
       branchIds: branchId ? [branchId] : [],
+      genderPreference: criteria.genderPreference ?? 'BOTH',
       preferences: weights,
       saveAsDefault: !!profileQuery.data && saveAsDefault,
       page: 1,
@@ -115,8 +92,6 @@ export const PersonalizedMatchFilters = ({
   const validationMessages = submitted
     ? [
         !timeRangeIsValid ? t('playerMatch.scoring.validation.timeRange') : '',
-        !weightsAreValid ? t('playerMatch.scoring.validation.weightRange') : '',
-        weightTotalTenths !== 1000 ? t('playerMatch.scoring.validation.weightTotal') : '',
       ].filter(Boolean)
     : [];
   useEffect(() => {
@@ -125,7 +100,6 @@ export const PersonalizedMatchFilters = ({
       setShouldFocusValidationSummary(false);
     }
   }, [shouldFocusValidationSummary, validationMessages.length]);
-  const profileNeedsSetup = matchingDisabled || profileUnavailable;
 
   return (
     <form
@@ -153,39 +127,12 @@ export const PersonalizedMatchFilters = ({
         </div>
       )}
 
-      {profileNeedsSetup && (
-        <div role="alert" className="border-line space-y-2 rounded-xl border p-4 text-sm">
-          <p>
-            {t(
-              profileUnavailable
-                ? 'playerMatch.scoring.profileLoadError'
-                : 'playerMatch.scoring.matchingDisabled',
-            )}
-          </p>
-          {profileUnavailable ? (
-            <Button type="button" variant="outline" onClick={() => void profileQuery.refetch()}>
-              {t('playerMatch.scoring.retry')}
-            </Button>
-          ) : (
-            <Link to={paths.playerMatchingProfile} className="text-brand-700 underline">
-              {t('playerMatch.scoring.profileLink')}
-            </Link>
-          )}
-        </div>
-      )}
-
-      {isAuthenticated && isProfileRequiredError(profileQuery.error) && (
-        <p className="text-content-secondary text-sm">
-          {t('playerMatch.scoring.searchWithoutProfile')}{' '}
-          <Link to={paths.playerMatchingProfile} className="text-brand-700 underline">
-            {t('playerMatch.scoring.profileLink')}
-          </Link>
-        </p>
-      )}
-
       <MatchSearchFields
         values={filters}
-        onChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
+        onChange={(patch) => {
+          initialized.current = true;
+          setFilters((current) => ({ ...current, ...patch }));
+        }}
       />
 
       <fieldset className="space-y-3">
@@ -204,11 +151,10 @@ export const PersonalizedMatchFilters = ({
                 <input
                   type="range"
                   min={0}
-                  max={100}
-                  step={0.1}
-                  value={weights[key]}
+                  max={10}
+                  step={1}
+                  value={Math.round(weights[key])}
                   aria-label={t(`playerMatch.scoring.weights.${label}`)}
-                  aria-valuenow={weights[key]}
                   onChange={(event) => updateWeight(key, Number(event.target.value))}
                   className="accent-brand-600 w-full"
                 />
@@ -217,16 +163,16 @@ export const PersonalizedMatchFilters = ({
                     id={inputId}
                     type="number"
                     min={0}
-                    max={100}
-                    step={0.1}
+                    max={10}
+                    step="any"
                     value={weights[key]}
-                    aria-invalid={submitted && (!weightsAreValid || weightTotalTenths !== 1000)}
+                    aria-invalid={submitted && (!weightsAreValid || !hasPositiveWeight)}
                     onChange={(event) =>
                       updateWeight(key, event.target.value === '' ? 0 : Number(event.target.value))
                     }
                     className="min-w-0 flex-1 bg-transparent text-base outline-none"
                   />
-                  <span className="text-content-secondary ml-2">%</span>
+                  <span className="text-content-secondary ml-2">/ 10</span>
                 </span>
               </div>
             );
@@ -236,12 +182,16 @@ export const PersonalizedMatchFilters = ({
           role="status"
           aria-atomic="true"
           className={`text-sm font-semibold ${
-            weightTotal === 100 && weightsAreValid ? 'text-emerald-700' : 'text-danger'
+            weightsAreValid && hasPositiveWeight ? 'text-emerald-700' : 'text-danger'
           }`}
         >
-          {t('playerMatch.scoring.weightTotal', { total: weightTotal })}
+          {!weightsAreValid
+            ? t('playerMatch.scoring.validation.weightRange')
+            : !hasPositiveWeight
+              ? t('playerMatch.scoring.validation.weightTotal')
+              : t('playerMatch.scoring.weightsReady')}
         </p>
-        <Button type="button" variant="outline" onClick={() => setWeights(DEFAULT_MATCH_WEIGHTS)}>
+        <Button type="button" variant="outline" onClick={() => setWeights(EMPTY_MATCH_WEIGHTS)}>
           {t('playerMatch.scoring.resetWeights')}
         </Button>
       </fieldset>
@@ -276,7 +226,7 @@ export const PersonalizedMatchFilters = ({
         <Button
           type="submit"
           disabled={
-            !canAttemptSearch || isSearching || !weightsAreValid || weightTotalTenths !== 1000
+            !isAuthenticated || isSearching || !weightsAreValid || !hasPositiveWeight
           }
           className="min-h-11 gap-2"
         >
@@ -287,7 +237,7 @@ export const PersonalizedMatchFilters = ({
           )}
           {isSearching ? t('playerMatch.scoring.searching') : t('playerMatch.scoring.search')}
         </Button>
-        {settingsAreLoading && (
+        {isAuthenticated && preferencesQuery.isLoading && (
           <span role="status" className="text-content-secondary text-sm">
             {t('playerMatch.scoring.loadingPreferences')}
           </span>

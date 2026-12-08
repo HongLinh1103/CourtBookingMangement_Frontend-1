@@ -18,7 +18,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'vi' } }),
 }));
 vi.mock('@/features/auth/authorization', () => ({
-  useAuthorization: () => ({ hasPermission: () => mock.permitted }),
+  useAuthorization: () => ({ hasPermission: () => mock.permitted, hasRole: () => false }),
 }));
 vi.mock('@/features/auth/store/auth.store', () => ({
   useAuthStore: (selector: (state: unknown) => unknown) =>

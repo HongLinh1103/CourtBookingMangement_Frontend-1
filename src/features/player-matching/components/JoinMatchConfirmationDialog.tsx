@@ -16,6 +16,7 @@ import {
   formatCurrency,
 } from '@/features/bookings/utils/booking.mapper';
 import type { PlayerMatchJoinPreview } from '../types/player-matching.types';
+import { PlayerMatchAccountPhone } from './PlayerMatchAccountPhone';
 
 interface JoinMatchConfirmationDialogProps {
   match: PlayerMatchJoinPreview | null;
@@ -98,6 +99,8 @@ export const JoinMatchConfirmationDialog = ({
         <p className="text-content-primary text-sm">
           {t('playerMatch.join.confirmDescriptionSecondary')}
         </p>
+
+        {open && <PlayerMatchAccountPhone />}
 
         <div className="space-y-1.5">
           <label

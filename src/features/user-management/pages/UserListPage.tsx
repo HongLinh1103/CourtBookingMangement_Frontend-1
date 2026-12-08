@@ -97,7 +97,9 @@ export const UserListPage = () => {
     () =>
       users.filter((user) => {
         const matchesStatus = status === 'all' || user.isActive === (status === 'active');
-        const matchesRole = roleId === 'all' || user.roles.some((role) => role.id === roleId);
+        const matchesRole = roleId === 'all'
+          || user.roles.some((role) => role.id === roleId)
+          || user.branchRoles?.some((role) => role.id === roleId);
         return matchesStatus && matchesRole;
       }),
     [roleId, status, users],
@@ -326,7 +328,7 @@ const UserTable = ({
                   {user.phoneNumber?.trim() || missingValue}
                 </td>
                 <td className={tableStyles.td}>
-                  <RoleBadges roles={user.roles} />
+                  <RoleBadges roles={user.roles} branchRoles={user.branchRoles} />
                 </td>
                 <td className={tableStyles.td}>
                   <StatusBadge status={user.isActive ? 'active' : 'inactive'}>

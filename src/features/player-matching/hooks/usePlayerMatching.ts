@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useAuthStore } from '@/features/auth/store/auth.store';
 import { playerMatchingApi } from '../api/player-matching.api';
 import type {
   CreatePlayerMatchRequest,
@@ -15,7 +16,7 @@ import type {
   PlayerMatchSearchParams,
   ParticipatingPlayerMatchesParams,
   PlayerMatchingFilterParams,
-  PlayerMatchPreferences,
+  UpdatePlayerMatchPreferencesRequest,
   UpdatePlayerMatchingProfileRequest,
   PlayerMatchDraftRequest,
   PersonalizedPlayerMatchSearchRequest,
@@ -170,7 +171,7 @@ export const useUpdatePlayerMatchPreferences = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: PlayerMatchPreferences) =>
+    mutationFn: (payload: UpdatePlayerMatchPreferencesRequest) =>
       playerMatchingApi.updatePlayerMatchPreferences(payload),
     retry: false,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: playerMatchKeys.preferences() }),
@@ -186,12 +187,14 @@ export const usePlayerMatches = (params: PlayerMatchSearchParams, enabled = true
     refetchInterval: 30_000,
   });
 
-export const usePlayerMatchDetail = (id?: string) =>
-  useQuery({
-    queryKey: playerMatchKeys.detail(id ?? ''),
+export const usePlayerMatchDetail = (id?: string) => {
+  const viewerId = useAuthStore((state) => state.user?.id ?? null);
+  return useQuery({
+    queryKey: [...playerMatchKeys.detail(id ?? ''), viewerId],
     queryFn: ({ signal }) => playerMatchingApi.getPlayerMatchDetail(id ?? '', signal),
     enabled: Boolean(id?.trim()),
   });
+};
 
 export const useHostedPlayerMatches = (params: HostedPlayerMatchesParams, enabled = true) =>
   useQuery({

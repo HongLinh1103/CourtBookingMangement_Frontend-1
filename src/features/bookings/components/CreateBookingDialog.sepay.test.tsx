@@ -22,9 +22,18 @@ vi.mock('@/features/payments/api/payment.api', () => ({
   paymentApi: { createSePayPayment: vi.fn(), getBookingPaymentStatus: vi.fn() },
 }));
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('../hooks/useBookingCaller', () => ({
-  useBookingCaller: () => ({
-    mode: 'authenticated', customerName: 'Guest', phoneNumber: '0912345678', profileIncomplete: false,
+const currentUser = vi.hoisted(() => ({ role: 'CUSTOMER' }));
+vi.mock('@/features/auth/store/auth.store', () => ({
+  useAuthStore: Object.assign(
+    (select: (state: { hasHydrated: boolean; isAuthenticated: () => boolean }) => unknown) =>
+      select({ hasHydrated: true, isAuthenticated: () => true }),
+    { getState: () => ({ isAuthenticated: () => true }) },
+  ),
+}));
+vi.mock('@/features/auth/hooks/useCurrentUser', () => ({
+  useCurrentUser: () => ({
+    user: { role: currentUser.role, fullName: 'Account Name', phoneNumber: '0912345678' },
+    isLoading: false,
   }),
 }));
 vi.mock('../hooks/useCalculateBookingPrice', () => ({
@@ -49,6 +58,7 @@ const pendingPayment: BookingPaymentStatus = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  currentUser.role = 'CUSTOMER';
   sessionStorage.clear();
   const serverTime = new Date().toISOString();
   const expiresAt = new Date(Date.now() + 300_000).toISOString();
@@ -81,8 +91,10 @@ async function openPayment({ createQr = true, onClose = vi.fn() } = {}) {
       <CreateBookingDialog isOpen onClose={onClose} selection={schedule} />
     </MemoryRouter>
   </QueryClientProvider>);
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'SEPAY' } });
-  fireEvent.submit(screen.getByRole('combobox').closest('form')!);
+  const form = screen.getByRole('combobox').closest('form')!;
+  fireEvent.change(form.querySelector('select[name=paymentMethod]')!, { target: { value: 'SEPAY' } });
+  fireEvent.submit(form);
+  await waitFor(() => expect(bookingApi.createBooking).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'SEPAY' }), expect.any(String)));
   await screen.findByRole('heading', { name: 'booking.payment.holdCreated' });
   expect(toast.success).not.toHaveBeenCalled();
   if (!createQr) return queryClient;
@@ -162,3 +174,52 @@ describe('SePay booking confirmation', () => {
   });
 });
 
+
+describe('Booking contact details', () => {
+  it.each(['CUSTOMER', 'ADMIN'] as const)(
+    'lets a branch manager enter customer contact details in %s mode',
+    async (mode) => {
+      currentUser.role = 'BRANCH_MANAGER';
+      const queryClient = new QueryClient();
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <CreateBookingDialog isOpen onClose={vi.fn()} selection={schedule} mode={mode} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      const name = screen.getByLabelText('booking.fields.customerName *') as HTMLInputElement;
+      const phone = screen.getByLabelText('booking.fields.phoneNumber *') as HTMLInputElement;
+
+      expect(name.value).toBe('');
+      expect(phone.value).toBe('');
+      expect(name.readOnly).toBe(false);
+      expect(phone.readOnly).toBe(false);
+      fireEvent.change(name, { target: { value: 'Customer Name' } });
+      fireEvent.change(phone, { target: { value: '0987654321' } });
+      fireEvent.submit(name.closest('form')!);
+      await waitFor(() => expect(bookingApi.createBooking).toHaveBeenCalledWith(
+        expect.objectContaining({ customerName: 'Customer Name', phoneNumber: '0987654321' }),
+        expect.any(String),
+      ));
+    },
+  );
+
+  it('fills the signed-in customer contact from the account', () => {
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <CreateBookingDialog isOpen onClose={vi.fn()} selection={schedule} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const name = screen.getByLabelText('booking.fields.customerName *') as HTMLInputElement;
+    const phone = screen.getByLabelText('booking.fields.phoneNumber *') as HTMLInputElement;
+
+    expect(name.value).toBe('Account Name');
+    expect(phone.value).toBe('0912345678');
+    expect(name.readOnly).toBe(true);
+    expect(phone.readOnly).toBe(true);
+  });
+});

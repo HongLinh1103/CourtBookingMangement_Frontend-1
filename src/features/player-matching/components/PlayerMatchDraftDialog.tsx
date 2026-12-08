@@ -28,6 +28,7 @@ import {
   useUpdatePlayerMatchDraft,
 } from '../hooks/usePlayerMatching';
 import { PLAYER_MATCH_GENDER_OPTIONS, PLAYER_MATCH_SKILL_LEVELS } from '../types/player-matching.types';
+import { PlayerMatchAccountPhone } from './PlayerMatchAccountPhone';
 import type {
   PlayerMatchSkillLevel,
   PlayerMatchDraftRequest,
@@ -531,6 +532,7 @@ export const PlayerMatchDraftDialog = ({
           </p>
         ) : (
           <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
+            {open && <PlayerMatchAccountPhone />}
             <p className="text-content-secondary text-xs">
               {t('playerMatch.drafts.requiredFields')}
             </p>
